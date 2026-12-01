@@ -133,6 +133,7 @@ export function createWorkbench({setServer=()=>{}}={}){
       if(route==='profile-export')return {text:JSON.stringify(portableValue({version:2,name:body.name||'Мой запуск',cfg:body.cfg},true),null,2)};
       if(route==='client-preview')return clientConfig(body);
       if(route==='client-save')return saveClient(body);
+      if(route==='download-connections'){const item=jobs.find(j=>j.id===body.id&&j.kind==='download'&&j.status==='running');if(!item)throw Error('Активная загрузка не найдена.');if(!Number.isInteger(body.connections)||body.connections<1||body.connections>16)throw Error('Число соединений: от 1 до 16.');item.connectionLimit=body.connections;return {connections:item.connectionLimit};}
       if(route==='cancel'){const item=jobs.find(j=>j.id===body.id&&j.status==='running'&&j.cancellable);if(!item)throw Error('Эту операцию нельзя отменить.');controllers.get(item.id)?.abort();return {ok:true};}
       if(serverBusy())throw Error('Дождитесь операции управления сервером.');
       if(route==='settings'){
@@ -170,8 +171,9 @@ export function createWorkbench({setServer=()=>{}}={}){
         const shard=selected.name.match(/^(.*)-(\d{5})-of-(\d{5})\.gguf$/i);
         const group=shard?all.filter(f=>f.name.startsWith(shard[1]+'-')&&f.name.endsWith('-of-'+shard[3]+'.gguf')).sort((a,b)=>a.name.localeCompare(b.name)):[selected];
         if(shard&&group.length!==Number(shard[3]))throw Error('Не все части GGUF найдены.');
+        item.connectionLimit??=Math.max(1,Math.min(16,Math.floor(Number(body.connections||cfg.downloadConnections||8))||1));
         const directory=path.join(cfg.downloadDir,body.repo.replace('/','--'));await mkdir(directory,{recursive:true});
-        for(const file of group){const meter=progressMeter();report(file.name);await download(hfUrl(body.repo,file.name,file.revision),path.join(directory,path.basename(file.name)),{signal,size:file.size,sha256:file.sha256,connections:body.connections||cfg.downloadConnections||4,onProgress:(received,total,extra)=>{item.progress={file:file.name,...meter(received,total,extra)};}});}
+        for(const file of group){const meter=progressMeter();report(file.name);await download(hfUrl(body.repo,file.name,file.revision),path.join(directory,path.basename(file.name)),{signal,size:file.size,sha256:file.sha256,connections:item.connectionLimit,getConnections:()=>item.connectionLimit,onProgress:(received,total,extra)=>{item.progress={file:file.name,...meter(received,total,extra)};}});}
         const latest=await settings();latest.modelDirs=[...new Set([...latest.modelDirs,cfg.downloadDir])];await saveSettings(latest);return {directory};
       });
       if(route==='install-dependencies'){const plan=setup.plan(body.planId);return job('dependencies',async(item,report)=>{await installDependencies(plan,{report});return {message:'Повторите проверку установки.'};});}

@@ -63,7 +63,7 @@ test('download cancellation retains partial GGUF and does not block server jobs'
  try{
   const wb=createWorkbench();const task=await wb.post('download',{repo:'test/model',file:'tiny.gguf'});
   for(let i=0;i<50;i++){const state=await wb.get('state');if(state.jobs[0]?.progress?.received>0)break;await new Promise(r=>setTimeout(r,50));}
-  assert.equal(wb.busy(),false);await wb.post('cancel',{id:task.job});
+  assert.equal(wb.busy(),false);assert.equal((await wb.post('download-connections',{id:task.job,connections:16})).connections,16);assert.equal((await wb.get('state')).jobs[0].connectionLimit,16);await assert.rejects(wb.post('download-connections',{id:task.job,connections:17}),/1 до 16/);await assert.rejects(wb.post('download-connections',{id:task.job+999,connections:8}),/не найдена/);await wb.post('cancel',{id:task.job});
   let state;for(let i=0;i<50;i++){state=await wb.get('state');if(state.jobs[0].status!=='running')break;await new Promise(r=>setTimeout(r,50));}
   assert.equal(state.jobs[0].status,'error');assert.ok((await readdir(path.join(base.downloadDir,'test--model'))).includes('tiny.gguf.part'));
  }finally{globalThis.fetch=original;await new Promise(r=>stream.close(r));}

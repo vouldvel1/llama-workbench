@@ -33,7 +33,7 @@ export async function defaultSettings() {
   const server=(await Promise.all(candidates.map(async item=>await exists(item)?item:null))).find(Boolean)||await which('llama-server')||'';
   return { server, model: '', modelDirs: [path.join(APP_HOME,'models')], downloadDir: path.join(APP_HOME, 'models'),
     context: 4096, threads: Math.max(1, os.availableParallelism()), port: 8080,
-    profile: 'universal', backend: 'auto', source: 'prism', installDir: path.join(APP_HOME, 'installed'), monitorPort: 8090, downloadConnections:4 };
+    profile: 'universal', backend: 'auto', source: 'prism', installDir: path.join(APP_HOME, 'installed'), monitorPort: 8090, downloadConnections:8 };
 }
 export async function settings() {
   const saved = portableValue(await readJson(path.join(DATA, 'settings.json')));
@@ -301,7 +301,7 @@ async function downloadFile(url, destination, options = {}) {
   let offset = await exists(partial) ? (await stat(partial)).size : 0;
   if (offset && meta?.url !== url) throw new Error('Частичный файл относится к другой ссылке. Выберите другое имя или удалите только этот .part.');
   if(options.size){const space=await statfs(path.dirname(destination)).catch(()=>null);if(space&&options.size-offset>Number(space.bavail)*Number(space.bsize))throw Error('Недостаточно места для оставшейся части загрузки. Частичный файл сохранён.');}
-  const connections=Math.max(1,Math.min(8,Math.floor(Number(options.connections||process.env.LLAMA_DOWNLOAD_CONNECTIONS||4))||1));
+  const connections=Math.max(1,Math.min(16,Math.floor(Number(options.connections||process.env.LLAMA_DOWNLOAD_CONNECTIONS||8))||1));
   const parallel=connections>1&&options.size>=64*1024*1024;
   const headers = {};
   if (parsed.hostname === 'huggingface.co' && process.env.HF_TOKEN) headers.Authorization = `Bearer ${process.env.HF_TOKEN}`;
@@ -329,7 +329,7 @@ async function downloadFile(url, destination, options = {}) {
   if(parallel&&response.status===206&&!options.sha256&&!response.headers.get('etag')){await response.body.cancel();return download(url,destination,{...options,connections:1});}
   if(parallel&&response.status===206&&(options.sha256||response.headers.get('etag'))){
     const etag=response.headers.get('etag');await response.body.cancel();
-    try{received=await parallelDownload(url,partial,{offset,total,headers,etag,signal:options.signal,onProgress:options.onProgress,connections});}
+    try{received=await parallelDownload(url,partial,{offset,total,headers,etag,signal:options.signal,onProgress:options.onProgress,connections,getConnections:options.getConnections});}
     catch(error){if(error.code==='RANGE_UNSUPPORTED')return download(url,destination,{...options,connections:1});throw error;}
     options.onProgress?.(received,total,{connections,stage:'verify'});
     await validateDownload(partial,destination,options);await rename(partial,destination);await unlink(metaPath).catch(()=>{});options.onProgress?.(received,total,{connections,stage:'done'});return {existing:false,size:received};
