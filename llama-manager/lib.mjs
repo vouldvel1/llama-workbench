@@ -329,7 +329,7 @@ async function downloadFile(url, destination, options = {}) {
   if(parallel&&response.status===206&&!options.sha256&&!response.headers.get('etag')){await response.body.cancel();return download(url,destination,{...options,connections:1});}
   if(parallel&&response.status===206&&(options.sha256||response.headers.get('etag'))){
     const etag=response.headers.get('etag');await response.body.cancel();
-    try{received=await parallelDownload(url,partial,{offset,total,headers,etag,signal:options.signal,onProgress:options.onProgress,connections,getConnections:options.getConnections});}
+    try{received=await parallelDownload(url,partial,{offset,total,headers,etag,signal:options.signal,onProgress:options.onProgress,connections,getConnections:options.getConnections,resolvedURL:response.url,curl:process.env.LLAMA_DOWNLOAD_TRANSPORT==='node'?null:await which(process.platform==='win32'?'curl.exe':'curl')});}
     catch(error){if(error.code==='RANGE_UNSUPPORTED')return download(url,destination,{...options,connections:1});throw error;}
     options.onProgress?.(received,total,{connections,stage:'verify'});
     await validateDownload(partial,destination,options);await rename(partial,destination);await unlink(metaPath).catch(()=>{});options.onProgress?.(received,total,{connections,stage:'done'});return {existing:false,size:received};
