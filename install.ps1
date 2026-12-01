@@ -50,7 +50,8 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
   if(@(Get-ChildItem -LiteralPath $destination -Force).Count -gt 0){
    $oldPackage=Join-Path $destination 'package.json'
    if(-not (Test-Path -LiteralPath $oldPackage) -or (Get-Content -LiteralPath $oldPackage -Raw | ConvertFrom-Json).name -ne 'llama-workbench'){throw 'The destination contains a different project. Choose another folder.'}
-   if(Test-Path -LiteralPath (Join-Path $destination 'llama-manager\data\site-state.json')){
+   $panelData=if($env:LLAMA_MANAGER_DATA){$env:LLAMA_MANAGER_DATA}else{Join-Path $destination 'llama-manager\data'}
+   if(Test-Path -LiteralPath (Join-Path $panelData 'site-state.json')){
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $destination 'llama-manager\bootstrap.ps1') --stop-site
     if($LASTEXITCODE -ne 0){throw 'Finish the current operation before updating the website.'}
    }

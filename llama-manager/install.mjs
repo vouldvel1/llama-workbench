@@ -1,3 +1,4 @@
+import {buildLlama} from './build.mjs';
 import {detectLinux,dependencyPlan,checkDependencies} from './linux.mjs';
 export async function resolveLlamaRelease(source,backend='vulkan',platform=process.platform,arch=process.arch){
   const repo=source==='prism'?'PrismML-Eng/llama.cpp':'ggml-org/llama.cpp';
@@ -19,10 +20,24 @@ import path from 'node:path';
 import { readdir, mkdir, chmod, writeFile } from 'node:fs/promises';
 import { ROOT, DATA, download, run, which, exists, saveJson } from './lib.mjs';
 import { progressBar } from './ui.mjs';
+import {execFile} from 'node:child_process';
+import {promisify} from 'node:util';
+const execHip=promisify(execFile);
+export async function hipBuildEnvironment({find=which,execute=execHip,environment=process.env}={}){
+  const command=await find('hipconfig')||'/opt/rocm/bin/hipconfig';
+  try{
+    const root=(await execute(command,['-R'],{timeout:10000})).stdout.trim();
+    const compiler=(await execute(command,['-l'],{timeout:10000})).stdout.trim();
+    if(!path.isAbsolute(root)||!path.isAbsolute(compiler))throw Error('Неверные пути SDK');
+    return {...environment,HIP_PATH:root,HIPCXX:path.join(compiler,'clang'),PATH:path.join(root,'bin')+path.delimiter+(environment.PATH||'')};
+  }catch{throw Error('Не найден ROCm SDK с hipconfig. Установите зависимости ROCm/HIP и повторите сборку.');}
+}
 
-export function archDependencies(backend = 'vulkan', vendor = 'amd') { if (backend === 'cuda') return ['-S','--needed','base-devel','cmake','ninja','git','cuda']; if (backend === 'cpu') return ['-S','--needed','base-devel','cmake','ninja','git']; const deps = ['-S', '--needed', 'base-devel', 'cmake', 'ninja', 'git', 'vulkan-headers', 'vulkan-icd-loader', 'vulkan-radeon', 'shaderc', 'spirv-headers', 'vulkan-tools']; return vendor === 'intel' ? deps.map(x => x === 'vulkan-radeon' ? 'vulkan-intel' : x) : vendor === 'nvidia' ? deps.filter(x => x !== 'vulkan-radeon') : deps; }
+export function archDependencies(backend = 'vulkan', vendor = 'amd') { if(backend==='hip')return ['-S','--needed','base-devel','cmake','ninja','git','hip-runtime-amd','hipblas','rocblas','rocm-llvm']; if (backend === 'cuda') return ['-S','--needed','base-devel','cmake','ninja','git','cuda']; if (backend === 'cpu') return ['-S','--needed','base-devel','cmake','ninja','git']; const deps = ['-S', '--needed', 'base-devel', 'cmake', 'ninja', 'git', 'vulkan-headers', 'vulkan-icd-loader', 'vulkan-radeon', 'shaderc', 'spirv-headers', 'vulkan-tools']; return vendor === 'intel' ? deps.map(x => x === 'vulkan-radeon' ? 'vulkan-intel' : x) : vendor === 'nvidia' ? deps.filter(x => x !== 'vulkan-radeon') : deps; }
 export function releasePattern(source, platform, arch, backend = 'vulkan') {
   if (!['prism', 'upstream'].includes(source) || !['x64', 'arm64'].includes(arch)) throw new Error('Платформа не поддерживается');
+  if (!['cpu','cuda','vulkan','hip'].includes(backend)) throw Error('Неизвестный backend.');
+  if (backend === 'hip') return new RegExp('^llama-.*-bin-' + (platform === 'win32' ? 'win' : 'ubuntu') + '-(?:rocm|hip)-[0-9.]+-' + arch + (platform === 'win32' ? '\\.zip$' : '\\.tar\\.gz$'));
   if (backend === 'cuda') return new RegExp('^llama-.*-bin-' + (platform === 'win32' ? 'win' : 'ubuntu') + '-cuda-[0-9.]+-' + arch + (platform === 'win32' ? '\\.zip$' : '\\.tar\\.gz$'));
   if (backend === 'cpu') return new RegExp('^llama-.*-bin-' + (platform === 'win32' ? 'win' : 'ubuntu') + '-(?:cpu-|avx2-)?' + arch + (platform === 'win32' ? '\\.zip$' : '\\.tar\\.gz$'));
   if (platform === 'win32') return new RegExp(`-bin-win-vulkan-${arch}\\.zip$`);
@@ -54,17 +69,8 @@ export async function installLlama(cfg, source = 'prism', build = process.platfo
         for(const [command,...args]of deps.commands)await run('sudo',[command,...args]);
         const check=await checkDependencies(deps);if(check.needsDependencies)throw Error('Не найдены зависимости: '+check.missing.join(', ')+'. '+deps.notes.join(' '));
       }
-    } else throw new Error('На Windows используйте готовую Vulkan-сборку.');
-    const directory = path.join(cfg.installDir, source + '-source-' + Date.now());
-    await mkdir(cfg.installDir, { recursive: true });
-    await run('git', ['clone', '--depth', '1', 'https://github.com/' + repo + '.git', directory]);
-    const output = path.join(directory, 'build');
-    cfg.onStage?.('build','Сборка llama.cpp для '+backend);
-    await run('cmake', ['-S', directory, '-B', output, '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release', `-DGGML_VULKAN=${backend === 'vulkan' ? 'ON' : 'OFF'}`, `-DGGML_CUDA=${backend === 'cuda' ? 'ON' : 'OFF'}`, '-DLLAMA_CURL=OFF']);
-    await run('cmake', ['--build', output, '--target', 'llama-server', '--parallel', String(Math.min(cfg.threads, 4))]);
-    cfg.server = path.join(output, 'bin', 'llama-server');
-    if (!await exists(cfg.server)) throw new Error('Сборка не создала llama-server.');
-    return cfg.server;
+    }
+    return buildLlama(cfg,source,hipBuildEnvironment);
   }
   const {release,asset}=cfg.installPlan?.release&&cfg.installPlan?.asset?cfg.installPlan:await resolveLlamaRelease(source,backend);
   const version = String(release.tag_name).replace(/[^\w.-]/g, '_');
@@ -84,6 +90,7 @@ export async function installLlama(cfg, source = 'prism', build = process.platfo
   cfg.onStage?.('verify','Проверка запуска программы');
   try { await run(server, ['--version']); }
   catch (error) {
+    if (backend==='hip') throw Error('Сборка ROCm/HIP не запускается. Проверьте совместимость GPU и установленный AMD HIP/ROCm Runtime нужной версии. '+error.message);
     if (process.platform !== 'win32' || !await which('winget.exe')) throw error;
     console.log('Проверка запуска не прошла. Устанавливается Visual C++ Runtime.');
     await run('winget.exe', ['install', '--source', 'winget', '--id', 'Microsoft.VCRedist.2015+.x64', '--exact', '--accept-package-agreements', '--accept-source-agreements']);

@@ -1,3 +1,6 @@
+import {installDependencies} from '../llama-manager/dependencies.mjs';
+import {progressMeter} from '../llama-manager/download-progress.mjs';
+import {checkUpdate,startUpdate,updateState,isUpdating} from '../llama-manager/update.mjs';
 import {serverActivity,requireIdle} from './activity.mjs';
 import {Profiles,launchSignature} from './profiles.mjs';
 import {Setup} from './setup.mjs';
@@ -16,11 +19,11 @@ export function validateConfig(input, base) {
   input=portableValue(input);
   const keys=['server','model','context','threads','port','backend','profile','launch','modelDirs','downloadDir'];
   const cfg={...base}; for(const key of keys) if(Object.hasOwn(input,key)) cfg[key]=input[key];
-  if(!['vulkan','cuda','cpu','auto'].includes(cfg.backend||'auto'))throw Error('Выберите backend.');
+  if(!['vulkan','cuda','hip','cpu','auto'].includes(cfg.backend||'auto'))throw Error('Выберите backend.');
   if(!Array.isArray(cfg.modelDirs)||cfg.modelDirs.some(v=>typeof v!=='string'))throw Error('Папки моделей: массив путей.');
   if(typeof cfg.server!=='string'||typeof cfg.model!=='string'||(cfg.launch?.argsOverride===undefined&&!cfg.model.toLowerCase().endsWith('.gguf')))throw Error('Нужны пути к llama-server и GGUF.');
   if(cfg.profile==='generation'||cfg.profile==='prefill'){
-    if(cfg.backend==='cuda'||cfg.backend==='cpu')throw Error('Профиль RX 5700 XT рассчитан на Vulkan. Выберите универсальный или CPU.');
+    if(cfg.backend==='cuda'||cfg.backend==='hip'||cfg.backend==='cpu')throw Error('Профиль RX 5700 XT рассчитан на Vulkan. Выберите универсальный или CPU.');
   }
   const plan=launchPlan(cfg);cfg.port=plan.port;cfg.connectHost=plan.connectHost;return cfg;
 }
@@ -70,7 +73,7 @@ export async function hardwareInfo(){
   return {platform:process.platform,arch:process.arch,cpu:os.cpus()[0]?.model,threads:os.availableParallelism(),ram:os.totalmem(),gpus,suggestedBackend:gpus.some(g=>/NVIDIA/i.test(g.name))?'cuda':gpus.length?'vulkan':'cpu'};
 }
 export function createWorkbench({setServer=()=>{}}={}){
-  let currentJob=null, serial=0, deviceCache=null;
+  let currentJob=null, serial=0, deviceCache=null,preparingUpdate=false;
   const profiles=new Profiles(validateConfig),setup=new Setup(hardwareInfo);
   const jobs=[], controllers=new Map();
   const serverBusy=()=>jobs.some(j=>j.status==='running'&&serverJobs.has(j.kind));
@@ -98,6 +101,8 @@ export function createWorkbench({setServer=()=>{}}={}){
         const profileState=await profiles.summary(cfg,state?.launchSettings);
         return {home:APP_HOME,dataDirectory:DATA,cfg,presets:PRESETS,profiles:profileState.profiles,profileState,running:Boolean(state),responsive,pid:state?.process_id,activeConfig:state?.launchSettings||null,plan,jobs,platform:process.platform};
       }
+      if(route==='updates')return {release:await checkUpdate(url?.searchParams.get('refresh')==='1'),operation:await updateState()};
+      if(route==='update-state')return updateState();
       if(route==='activity')return serverActivity();
       if(route==='setup')return setup.status(url?.searchParams.get('refresh')==='1');
       if(route==='models'){const cfg=await settings();const files=await models(cfg.modelDirs);return {local:await Promise.all(files.map(async file=>({file,name:path.basename(file),size:(await stat(file)).size,maximum:await modelContext(file)}))),catalog:await bonsaiCatalog()};}
@@ -113,6 +118,8 @@ export function createWorkbench({setServer=()=>{}}={}){
       throw Error('Неизвестный раздел.');
     },
     async post(route,body){
+      if(route!=='initialise'&&(preparingUpdate||await isUpdating()))throw Error('Идёт обновление Workbench. Дождитесь завершения.');
+      if(route==='update'){if(jobs.some(j=>j.status==='running'))throw Error('Дождитесь завершения текущих операций перед обновлением.');preparingUpdate=true;try{return await startUpdate(body.version);}finally{preparingUpdate=false;}}
       if(route==='browse-path'){
         const kind=body.kind||'directory';if(!['directory','llama','opencode'].includes(kind))throw Error('Неизвестный тип пути.');
         let command,args;if(process.platform==='win32'){command='powershell.exe';args=['-STA','-NoProfile','-ExecutionPolicy','Bypass','-File',fileURLToPath(new URL('../llama-manager/pick-path.ps1',import.meta.url)),'-Kind',kind];}
@@ -164,18 +171,19 @@ export function createWorkbench({setServer=()=>{}}={}){
         const group=shard?all.filter(f=>f.name.startsWith(shard[1]+'-')&&f.name.endsWith('-of-'+shard[3]+'.gguf')).sort((a,b)=>a.name.localeCompare(b.name)):[selected];
         if(shard&&group.length!==Number(shard[3]))throw Error('Не все части GGUF найдены.');
         const directory=path.join(cfg.downloadDir,body.repo.replace('/','--'));await mkdir(directory,{recursive:true});
-        for(const file of group){report(file.name);await download(hfUrl(body.repo,file.name,file.revision),path.join(directory,path.basename(file.name)),{signal,size:file.size,sha256:file.sha256,onProgress:(received,total)=>{item.progress={file:file.name,received,total};}});}
+        for(const file of group){const meter=progressMeter();report(file.name);await download(hfUrl(body.repo,file.name,file.revision),path.join(directory,path.basename(file.name)),{signal,size:file.size,sha256:file.sha256,connections:body.connections||cfg.downloadConnections||4,onProgress:(received,total,extra)=>{item.progress={file:file.name,...meter(received,total,extra)};}});}
         const latest=await settings();latest.modelDirs=[...new Set([...latest.modelDirs,cfg.downloadDir])];await saveSettings(latest);return {directory};
       });
+      if(route==='install-dependencies'){const plan=setup.plan(body.planId);return job('dependencies',async(item,report)=>{await installDependencies(plan,{report});return {message:'Повторите проверку установки.'};});}
       if(route==='install')return job(route,async(item,report)=>{
         const cfg=await settings();
         const publicPlan=body.planId?null:await setup.prepare(body);const plan=setup.plan(body.planId||publicPlan.id);
         if(plan.needsDependencies)throw Error('Сначала установите зависимости Linux из шага 2 мастера, затем повторите проверку.');
         item.installPlan=setup.publicPlan(plan);item.stage='prepare';
         const result=await new Promise((resolve,reject)=>{
-          const child=spawn(process.execPath,[fileURLToPath(new URL('../llama-manager/install-worker.mjs',import.meta.url))],{windowsHide:true,stdio:['pipe','pipe','pipe']});let partial='',result;
+          const child=spawn(process.execPath,[fileURLToPath(new URL('../llama-manager/install-worker.mjs',import.meta.url))],{windowsHide:true,stdio:['pipe','pipe','pipe']});let partial='',result;const meter=progressMeter();
           child.stdin.end(JSON.stringify({target:plan.target,cfg:{...cfg,installDir:plan.installDir,backend:plan.backend,gpuVendor:plan.gpuVendor,nonInteractive:true,installPlan:plan},source:plan.source}));
-          function chunk(data){partial+=data.toString();let i;while((i=partial.indexOf('\n'))>=0){const line=partial.slice(0,i);partial=partial.slice(i+1);if(line.startsWith('RESULT ')){try{result=JSON.parse(line.slice(7));}catch{}}else if(line.startsWith('EVENT ')){try{const event=JSON.parse(line.slice(6));if(event.stage)item.stage=event.stage;if(event.message)report(event.message);if(event.received!==undefined)item.progress={received:event.received,total:event.total};}catch{}}else if(line.trim())report(line);}}
+          function chunk(data){partial+=data.toString();let i;while((i=partial.indexOf('\n'))>=0){const line=partial.slice(0,i);partial=partial.slice(i+1);if(line.startsWith('RESULT ')){try{result=JSON.parse(line.slice(7));}catch{}}else if(line.startsWith('EVENT ')){try{const event=JSON.parse(line.slice(6));if(event.stage)item.stage=event.stage;if(event.message)report(event.message);if(event.received!==undefined)item.progress=meter(event.received,event.total,event.extra);}catch{}}else if(line.trim())report(line);}}
           child.stdout.on('data',chunk);child.stderr.on('data',chunk);child.once('error',reject);child.once('close',code=>code===0&&result?resolve(result):reject(Error(partial||'Установка завершилась с ошибкой. См. журнал операции.')));
         });
         const installation=await setup.register({...result,target:plan.target,backend:plan.backend,source:plan.source});

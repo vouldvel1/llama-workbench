@@ -1,3 +1,5 @@
+import {updateCommand} from './update-cli.mjs';
+import {isUpdating} from './update.mjs';
 import {terminalTools,updateArgument} from './console-tools.mjs';
 import {startPanel,stopPanel,panelState} from './panel.mjs';
 import { spawn } from 'node:child_process';
@@ -157,6 +159,7 @@ async function interactive() {
       {value:'12',label:'Мои профили',description:'Создать, открыть, скопировать, переименовать, откатить, импортировать или экспортировать'},
       {value:'13',label:'Конфигуратор клиентов',description:'OpenCode 1.x/2.x, Hermes и любой OpenAI-совместимый клиент'},
       {value:'14',label:'Включить / выключить сайт',description:'Управлять панелью отдельно от сервера модели'},
+      {value:'17',label:'Обновления Workbench',description:'Проверить и установить новую версию с резервной копией'},
       {value:'16',label:'Папки и оборудование',description:'Домашняя папка Workbench, скачивание, установки и устройства GPU'},
       {value:'15',label:'Открыть сайт в браузере',description:'Включить панель при необходимости и открыть её адрес'},
       {value:'3',label:'Установить llama.cpp',description:'Отдельная копия PrismML / llama.cpp, без перезаписи текущей'},
@@ -189,6 +192,7 @@ async function interactive() {
       if (choice === '14') await extras.site();
       if (choice === '15') await openWorkbench();
       if (choice === '16') await extras.paths();
+      if (choice === '17' && await extras.updates()==='updated') return;
     } catch (error) { if(error.code === 'UI_CANCELLED') cancelled = true; else { console.log(); note('Не удалось выполнить действие.', 'warning'); console.log('  '+error.message); } }
     if (!cancelled) await continueMenu();
   }
@@ -201,11 +205,13 @@ async function openWorkbench(section='monitor') {
   child.on('error',()=>console.log('Откройте '+url));
 }
 try {
-  if(flags.includes('--choose-ui')){const mode=await choose({title:'Чем пользоваться?',items:[{value:'site',label:'Сайт · открыть панель в браузере',description:'Графики, настройки, установка и профили'},{value:'terminal',label:'Терминал · полное управление без сайта',description:'Те же настройки, профили, установка, live логи и мониторинг'},{value:'stop',label:'Выключить сайт',description:'Сервер модели продолжит работать'},{value:'exit',label:'Выйти'}],search:false});if(mode==='site')await openWorkbench();if(mode==='terminal')await interactive();if(mode==='stop')console.log(await stopPanel()?'Сайт выключен.':'Сайт уже выключен.');}
+  if(await isUpdating()&&!flags.some(x=>['--stop-site','--site-status','--status','--help','--check-updates'].includes(x)))throw Error('Идёт обновление Workbench. Дождитесь завершения.');
+  if(flags.includes('--update')||flags.includes('--check-updates'))await updateCommand(flags.includes('--check-updates'));
+  else if(flags.includes('--choose-ui')){const mode=await choose({title:'Чем пользоваться?',items:[{value:'site',label:'Сайт · открыть панель в браузере',description:'Графики, настройки, установка и профили'},{value:'terminal',label:'Терминал · полное управление без сайта',description:'Те же настройки, профили, установка, live логи и мониторинг'},{value:'stop',label:'Выключить сайт',description:'Сервер модели продолжит работать'},{value:'exit',label:'Выйти'}],search:false});if(mode==='site')await openWorkbench();if(mode==='terminal')await interactive();if(mode==='stop')console.log(await stopPanel()?'Сайт выключен.':'Сайт уже выключен.');}
   else if(flags.includes('--stop-site')){const api=(await terminalTools(cfg)).api;const state=await api.get('state');if(state.jobs.some(j=>j.status==='running'))throw Error('Дождись завершения текущей операции.');console.log(await stopPanel()?'Сайт выключен.':'Сайт уже выключен.');}
   else if(flags.includes('--site-status'))console.log(JSON.stringify(await panelState(),null,2));
   else if (flags.includes('--workbench')) await openWorkbench();
-  else if (flags.includes('--help')) console.log('node manager.mjs [--check | --status | --stop | --start | --workbench | --stop-site | --site-status | --console | --choose-ui | --monitor | --refresh-catalog | --autotune]\nOptions: --profile generation|prefill|universal|cpu|compatible --binary PATH --model PATH --port 8080\nAutotune: --goal generation|prefill|balanced --extended. No arguments: interactive menu.');
+  else if (flags.includes('--help')) console.log('node manager.mjs [--update | --check-updates | --check | --status | --stop | --start | --workbench | --stop-site | --site-status | --console | --choose-ui | --monitor | --refresh-catalog | --autotune]\nOptions: --profile generation|prefill|universal|cpu|compatible --binary PATH --model PATH --port 8080\nAutotune: --goal generation|prefill|balanced --extended. No arguments: interactive menu.');
   else if (flags.includes('--check')) console.log(JSON.stringify({ platform: process.platform, node: process.version, settings: cfg, serverExists: await exists(cfg.server), modelExists: await exists(cfg.model), models: await models(cfg.modelDirs), presets: PRESETS }, null, 2));
   else if (flags.includes('--status')) console.log(JSON.stringify(await ownedState(), null, 2));
   else if (flags.includes('--refresh-catalog')) { const catalog = await bonsaiCatalog(true); console.log(`${catalog.models.length} repositories, ${catalog.models.filter(item => item.uncensored).length} Uncensored`); }

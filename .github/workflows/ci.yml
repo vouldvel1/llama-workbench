@@ -55,4 +55,4 @@ jobs:
           release/llama-workbench.tar.gz
           release/SHA256SUMS
           --verify-tag --title "Llama Workbench $RELEASE_TAG"
-          --notes "Windows and Linux. Install commands and instructions are in README.md. Archives contain program files only."
+          --notes-file CHANGELOG.md

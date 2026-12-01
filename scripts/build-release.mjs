@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 export const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 export async function releaseFiles(directory=root){
- const rootNames=['README.md','README.txt','package.json','LLAMA.cmd','Console.cmd','Web.cmd','Stop-Site.cmd','llama.sh','terminal.sh','install.ps1','install.sh','Register-Command.ps1','register-command.sh'];
+ const rootNames=['CHANGELOG.md','README.md','README.txt','package.json','LLAMA.cmd','Console.cmd','Web.cmd','Stop-Site.cmd','llama.sh','terminal.sh','install.ps1','install.sh','Register-Command.ps1','register-command.sh'];
  const files=[];
  for(const name of rootNames)if(await stat(path.join(directory,name)).catch(()=>null))files.push(name);
  async function scan(relative,accept){for(const entry of await readdir(path.join(directory,relative),{withFileTypes:true})){const file=relative+'/'+entry.name;if(entry.isDirectory())await scan(file,accept);else if(entry.isFile()&&accept(file))files.push(file);}}

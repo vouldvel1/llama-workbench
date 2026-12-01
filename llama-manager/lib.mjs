@@ -1,6 +1,7 @@
+import {parallelDownload} from './parallel-download.mjs';
 import { spawn, execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { access, readFile, writeFile, mkdir, rename, stat, readdir, readlink, open } from 'node:fs/promises';
+import { access, readFile, writeFile, mkdir, rename, stat, statfs, readdir, readlink, open, unlink } from 'node:fs/promises';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import { Readable } from 'node:stream';
@@ -32,7 +33,7 @@ export async function defaultSettings() {
   const server=(await Promise.all(candidates.map(async item=>await exists(item)?item:null))).find(Boolean)||await which('llama-server')||'';
   return { server, model: '', modelDirs: [path.join(APP_HOME,'models')], downloadDir: path.join(APP_HOME, 'models'),
     context: 4096, threads: Math.max(1, os.availableParallelism()), port: 8080,
-    profile: 'universal', backend: 'auto', source: 'prism', installDir: path.join(APP_HOME, 'installed'), monitorPort: 8090 };
+    profile: 'universal', backend: 'auto', source: 'prism', installDir: path.join(APP_HOME, 'installed'), monitorPort: 8090, downloadConnections:4 };
 }
 export async function settings() {
   const saved = portableValue(await readJson(path.join(DATA, 'settings.json')));
@@ -281,29 +282,37 @@ async function validateDownload(file, destination, options) {
     if (header.toString('ascii') !== 'GGUF') throw new Error('Ответ не является GGUF. Файл не добавлен в готовые модели.');
   }
 }
-export async function download(url, destination, options = {}) {
+export async function download(url,destination,options={}){
+  const stop=new AbortController();let lastData=Date.now();const timer=setInterval(()=>{if(Date.now()-lastData>120000)stop.abort(Error('Сервер загрузки не передаёт данные более двух минут. Частичный файл сохранён.'));},10000);timer.unref();
+  try{return await downloadFile(url,destination,{...options,signal:options.signal?AbortSignal.any([options.signal,stop.signal]):stop.signal,onProgress:(...args)=>{lastData=Date.now();options.onProgress?.(...args);}});}finally{clearInterval(timer);}
+}
+async function downloadFile(url, destination, options = {}) {
   const parsed = new URL(url);
   if (!['https:', 'http:'].includes(parsed.protocol)) throw new Error('Поддерживаются только HTTP/HTTPS ссылки.');
   await mkdir(path.dirname(destination), { recursive: true });
   if (await exists(destination)) {
     const info = await stat(destination);
     if (options.size && info.size !== options.size) throw new Error('Файл с таким именем уже существует, но размер отличается. Он не перезаписан.');
-    await validateDownload(destination, destination, options);
+    options.onProgress?.(info.size,info.size,{connections:0,stage:'verify'});await validateDownload(destination, destination, options);options.onProgress?.(info.size,info.size,{connections:0,stage:'done'});
     return { existing: true, size: info.size };
   }
   const partial = destination + '.part', metaPath = partial + '.json';
   const meta = await readJson(metaPath);
   let offset = await exists(partial) ? (await stat(partial)).size : 0;
   if (offset && meta?.url !== url) throw new Error('Частичный файл относится к другой ссылке. Выберите другое имя или удалите только этот .part.');
+  if(options.size){const space=await statfs(path.dirname(destination)).catch(()=>null);if(space&&options.size-offset>Number(space.bavail)*Number(space.bsize))throw Error('Недостаточно места для оставшейся части загрузки. Частичный файл сохранён.');}
+  const connections=Math.max(1,Math.min(8,Math.floor(Number(options.connections||process.env.LLAMA_DOWNLOAD_CONNECTIONS||4))||1));
+  const parallel=connections>1&&options.size>=64*1024*1024;
   const headers = {};
   if (parsed.hostname === 'huggingface.co' && process.env.HF_TOKEN) headers.Authorization = `Bearer ${process.env.HF_TOKEN}`;
   if (offset) { headers.Range = `bytes=${offset}-`; if (meta.etag) headers['If-Range'] = meta.etag; }
+  if(parallel)headers.Range=`bytes=${offset}-${offset}`;
   const response = await fetch(url, { headers, signal: options.signal });
   if (!response.ok) {
     const fullSize = response.headers.get('content-range')?.match(/^bytes \*\/(\d+)$/)?.[1];
     if (response.status === 416 && fullSize && offset === Number(fullSize) && (!options.size || offset === options.size)) {
       await validateDownload(partial, destination, options);
-      await rename(partial, destination); return { existing: false, size: offset };
+      await rename(partial, destination);await unlink(metaPath).catch(()=>{});options.onProgress?.(offset,offset,{connections:0,stage:'done'}); return { existing: false, size: offset };
     }
     throw new Error(`Загрузка: HTTP ${response.status}. Частичный файл сохранен.`);
   }
@@ -314,8 +323,18 @@ export async function download(url, destination, options = {}) {
   const rangeTotal = response.headers.get('content-range')?.match(/\/(\d+)$/)?.[1];
   const length = response.headers.get('content-length');
   const total = options.size || (rangeTotal ? Number(rangeTotal) : length !== null ? Number(length) + offset : null);
+  if(!parallel&&connections>1&&total>=64*1024*1024&&response.headers.get('accept-ranges')==='bytes'){await response.body.cancel();return download(url,destination,{...options,size:total});}
   await saveJson(metaPath, { url, etag: response.headers.get('etag'), size: total });
   let received = offset, last = 0;
+  if(parallel&&response.status===206&&!options.sha256&&!response.headers.get('etag')){await response.body.cancel();return download(url,destination,{...options,connections:1});}
+  if(parallel&&response.status===206&&(options.sha256||response.headers.get('etag'))){
+    const etag=response.headers.get('etag');await response.body.cancel();
+    try{received=await parallelDownload(url,partial,{offset,total,headers,etag,signal:options.signal,onProgress:options.onProgress,connections});}
+    catch(error){if(error.code==='RANGE_UNSUPPORTED')return download(url,destination,{...options,connections:1});throw error;}
+    options.onProgress?.(received,total,{connections,stage:'verify'});
+    await validateDownload(partial,destination,options);await rename(partial,destination);await unlink(metaPath).catch(()=>{});options.onProgress?.(received,total,{connections,stage:'done'});return {existing:false,size:received};
+  }
+  options.onProgress?.(offset,total,{connections:1});
   async function* progress() {
     for await (const chunk of Readable.fromWeb(response.body)) {
       received += chunk.length;
@@ -325,8 +344,9 @@ export async function download(url, destination, options = {}) {
   }
   await pipeline(progress(), createWriteStream(partial, { flags: offset ? 'a' : 'w' }));
   if (total && received !== total) throw new Error(`Размер не совпал: ${received} / ${total}. Файл оставлен как .part.`);
+  options.onProgress?.(received,total,{connections:1,stage:'verify'});
   await validateDownload(partial, destination, options);
-  await rename(partial, destination); options.onProgress?.(received, total);
+  await rename(partial, destination);await unlink(metaPath).catch(()=>{}); options.onProgress?.(received, total,{connections:1,stage:'done'});
   return { existing: false, size: received };
 }
 export async function run(command, args, options = {}) {

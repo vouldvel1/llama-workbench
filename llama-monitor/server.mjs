@@ -1,3 +1,4 @@
+import {isUpdating} from '../llama-manager/update.mjs';
 import {registerPanel} from '../llama-manager/panel.mjs';
 import {APP_HOME} from '../llama-manager/lib.mjs';
 import http from 'node:http';
@@ -205,7 +206,7 @@ const app = http.createServer(async (req, res) => {
       if (req.headers.origin && new URL(req.headers.origin).host !== host.host) { res.writeHead(403); res.end(); return; }
       if (!req.headers['content-type']?.startsWith('application/json')) { res.writeHead(415); res.end(); return; }
       let raw = ''; for await (const chunk of req) { raw += chunk; if (raw.length > 65536) { res.writeHead(413); res.end(); return; } }
-      if(url.pathname==='/api/workbench/site-stop'){if((await workbench.get('state')).jobs.some(j=>j.status==='running'))throw Error('Дождись завершения текущей операции.');res.setHeader('Content-Type','application/json');res.end(JSON.stringify({ok:true}));setTimeout(shutdown,100);return;}
+      if(url.pathname==='/api/workbench/site-stop'){if(await isUpdating())throw Error('Дождитесь завершения обновления Workbench.');if((await workbench.get('state')).jobs.some(j=>j.status==='running'))throw Error('Дождись завершения текущей операции.');res.setHeader('Content-Type','application/json');res.end(JSON.stringify({ok:true}));setTimeout(shutdown,100);return;}
       if (url.pathname.startsWith('/api/workbench/')) { const result=await workbench.post(url.pathname.slice('/api/workbench/'.length), JSON.parse(raw||'{}'));res.setHeader('Content-Type','application/json');res.end(JSON.stringify(result));return; }
       if (url.pathname === '/api/reset') { tracker.reset(); await persist(); }
       else if (url.pathname === '/api/context') {

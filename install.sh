@@ -52,7 +52,7 @@ tar -xzf "$ARCHIVE" -C "$SCRATCH/program"
 grep -Eq '"name"[[:space:]]*:[[:space:]]*"llama-workbench"' "$SCRATCH/program/package.json" || { echo 'Not a Workbench release.' >&2; exit 1; }
 if [[ -d "$DESTINATION" && -n "$(ls -A -- "$DESTINATION")" ]]; then
  [[ -f "$DESTINATION/package.json" ]] && grep -Eq '"name"[[:space:]]*:[[:space:]]*"llama-workbench"' "$DESTINATION/package.json" || { echo 'The destination contains another project. Choose a different folder.' >&2; exit 1; }
- if [[ -f "$DESTINATION/llama-manager/data/site-state.json" ]]; then bash "$DESTINATION/llama.sh" --stop-site; fi
+ if [[ -f "${LLAMA_MANAGER_DATA:-$DESTINATION/llama-manager/data}/site-state.json" ]]; then bash "$DESTINATION/llama.sh" --stop-site; fi
 fi
 mkdir -p -- "$DESTINATION"
 DESTINATION="$(cd -- "$DESTINATION" && pwd)"

@@ -1,0 +1,4 @@
+import {checkUpdate,startUpdate,updateState,isUpdating} from './update.mjs';
+import {setTimeout as pause} from 'node:timers/promises';
+export async function waitForUpdate(){let last='';for(;;){const state=await updateState();if(state.stage!==last){console.log(state.stage);last=state.stage;}if(state.status==='done')return state;if(state.status==='error')throw Error(state.error);if(!await isUpdating())throw Error('Обновление прервалось. Проверьте update.log в папке данных.');await pause(1000);}}
+export async function updateCommand(checkOnly=false){const release=await checkUpdate(true);console.log('Workbench '+release.current+' · последняя '+release.latest);if(!release.available){console.log('Обновлений нет.');return;}console.log(release.url);if(checkOnly)return;await startUpdate(release.latest);await waitForUpdate();}

@@ -1,3 +1,4 @@
+import {progressMeter,formatBytes,formatETA} from './download-progress.mjs';
 import readline from 'node:readline';
 import { createInterface } from 'node:readline/promises';
 
@@ -111,21 +112,8 @@ async function keyMenu(options) {
 }
 export async function continueMenu() { await prompt('Enter — вернуться в меню'); }
 export function progressBar() {
-  const started = Date.now(); let last = 0, firstDone = null, firstAt = null;
-  return (done, total) => {
-    const now = Date.now(); if (now - last < 120 && done !== total) return; last = now;
-    if (firstDone === null) { firstDone = done; firstAt = now; }
-    const rate = (done - firstDone) / Math.max(.1, (now - firstAt) / 1000);
-    const unit = (total || done) >= 1e9 ? 1e9 : 1e6;
-    const unitLabel = unit === 1e9 ? 'ГБ' : 'МБ';
-    const received = (done / unit).toFixed(2), all = total ? (total / unit).toFixed(2) : '?';
-    const ratio = total ? Math.min(1, done / total) : 0;
-    const cells = Math.max(8, Math.min(24, width() - 48));
-    const bar = '━'.repeat(Math.round(cells * ratio)) + '─'.repeat(cells - Math.round(cells * ratio));
-    const message = `${paint(bar, 'accent')}  ${total ? (ratio * 100).toFixed(0) + '%' : ''}  ${received} / ${all} ${unitLabel}  ·  ${(rate / 1e6).toFixed(1)} МБ/с`;
-    if (interactiveTerminal) process.stdout.write('\r\x1b[2K  ' + message);
-    else if (done === total || now - started < 300) console.log(`  ${received} / ${all} ${unitLabel}`);
-  };
+ const meter=progressMeter();let last=0;
+ return (received,total,extra)=>{const p=meter(received,total,extra),now=Date.now();if(now-last<150&&received!==total)return;last=now;const cells=Math.max(8,Math.min(24,width()-52)),ratio=p.percent===null?0:p.percent/100,filled=Math.round(cells*ratio);const bar='━'.repeat(filled)+'─'.repeat(cells-filled);const message=bar+'  '+(p.percent===null?'…':p.percent.toFixed(1)+'%')+'  '+p.sizeText+' · '+p.speedText+' · '+formatETA(p.eta);if(interactiveTerminal)process.stdout.write('\r\x1b[2K  '+paint(fit(message,width()),'accent'));else if(received===total||now-last<300)console.log(message);};
 }
 // A live terminal view shares the existing menu typography and accent colours.
 export async function liveScreen(title,read,{onKey=async()=>{},interval=1000,untilDone=false,hint=null}={}){
