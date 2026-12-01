@@ -1,0 +1,3851 @@
+{
+  "format": "gguf",
+  "updatedAt": "2026-11-30T21:52:09.099Z",
+  "source": "https://huggingface.co/models?search=Bonsai",
+  "models": [
+    {
+      "id": "prism-ml/Ternary-Bonsai-2-9B-gguf",
+      "downloads": 2135604,
+      "uncensored": false,
+      "official": true,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-9B-DFlash2-Q8_0.gguf",
+        "Ternary-Bonsai-2-9B-PQ2_0-MTP-Q8_0.gguf",
+        "Ternary-Bonsai-2-9B-PQ2_0.gguf",
+        "Ternary-Bonsai-2-9B-PTQ1_0.gguf",
+        "Ternary-Bonsai-2-9B-Q2_0.gguf",
+        "Ternary-Bonsai-2-9B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-2-9B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "prism-ml/Ternary-Bonsai-2-2B-gguf",
+      "downloads": 2004730,
+      "uncensored": false,
+      "official": true,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-2B-PQ2_0.gguf",
+        "Ternary-Bonsai-2-2B-PTQ1_0.gguf",
+        "Ternary-Bonsai-2-2B-Q2_0.gguf",
+        "Ternary-Bonsai-2-2B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-2-2B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "prism-ml/Ternary-Bonsai-2-27B-gguf",
+      "downloads": 1242890,
+      "uncensored": false,
+      "official": true,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-F16.gguf",
+        "Ternary-Bonsai-2-27B-PQ2_0.gguf",
+        "Ternary-Bonsai-2-27B-PTQ1_0.gguf",
+        "Ternary-Bonsai-2-27B-Q2_0.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "prism-ml/Ternary-Bonsai-2.5-27B-GGUF",
+      "downloads": 659285,
+      "uncensored": false,
+      "official": true,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2.5-27B-PQ2_0-mtp.gguf",
+        "Ternary-Bonsai-2.5-27B-PQ2_0.gguf",
+        "Ternary-Bonsai-2.5-27B-PTQ1_0-mtp.gguf",
+        "Ternary-Bonsai-2.5-27B-PTQ1_0.gguf",
+        "Ternary-Bonsai-2.5-27B-Q2_0-mtp.gguf",
+        "Ternary-Bonsai-2.5-27B-Q2_0.gguf",
+        "Ternary-Bonsai-2.5-27B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-2.5-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "prism-ml/Ternary-Bonsai-2-4B-gguf",
+      "downloads": 288780,
+      "uncensored": false,
+      "official": true,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-4B-DFlash2-BF16.gguf",
+        "Ternary-Bonsai-2-4B-PQ2_0-MTP-Q8_0.gguf",
+        "Ternary-Bonsai-2-4B-PQ2_0.gguf",
+        "Ternary-Bonsai-2-4B-PTQ1_0.gguf",
+        "Ternary-Bonsai-2-4B-Q2_0.gguf",
+        "Ternary-Bonsai-2-4B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-2-4B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "prism-ml/Bonsai-1.7B-gguf",
+      "downloads": 187957,
+      "uncensored": false,
+      "official": true,
+      "gated": false,
+      "files": [
+        "Bonsai-1.7B-Q1_0.gguf",
+        "Bonsai-1.7B.gguf"
+      ]
+    },
+    {
+      "id": "prism-ml/Bonsai-27B-gguf",
+      "downloads": 106636,
+      "uncensored": false,
+      "official": true,
+      "gated": false,
+      "files": [
+        "Bonsai-27B-F16.gguf",
+        "Bonsai-27B-Q1_0.gguf",
+        "Bonsai-27B-dspark-Q4_1.gguf",
+        "Bonsai-27B-dspark-bf16.gguf",
+        "Bonsai-27B-mmproj-BF16.gguf",
+        "Bonsai-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "prism-ml/Ternary-Bonsai-8B-gguf",
+      "downloads": 95422,
+      "uncensored": false,
+      "official": true,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-8B-F16.gguf",
+        "Ternary-Bonsai-8B-PQ2_0.gguf",
+        "Ternary-Bonsai-8B-Q2_0.gguf",
+        "Ternary-Bonsai-8B-Q2_0_g64.gguf"
+      ]
+    },
+    {
+      "id": "prism-ml/Bonsai-8B-gguf",
+      "downloads": 54141,
+      "uncensored": false,
+      "official": true,
+      "gated": false,
+      "files": [
+        "Bonsai-8B-Q1_0.gguf",
+        "Bonsai-8B.gguf"
+      ]
+    },
+    {
+      "id": "prism-ml/Ternary-Bonsai-2-27B-gguf-dev",
+      "downloads": 38958,
+      "uncensored": false,
+      "official": true,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-Q2_0-prism-fork-required.gguf"
+      ]
+    },
+    {
+      "id": "prism-ml/Bonsai-4B-gguf",
+      "downloads": 29256,
+      "uncensored": false,
+      "official": true,
+      "gated": false,
+      "files": [
+        "Bonsai-4B-Q1_0.gguf",
+        "Bonsai-4B.gguf"
+      ]
+    },
+    {
+      "id": "prism-ml/Ternary-Bonsai-27B-gguf",
+      "downloads": 26454,
+      "uncensored": false,
+      "official": true,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-27B-F16.gguf",
+        "Ternary-Bonsai-27B-PQ2_0.gguf",
+        "Ternary-Bonsai-27B-Q2_0.gguf",
+        "Ternary-Bonsai-27B-Q2_g64.gguf",
+        "Ternary-Bonsai-27B-dspark-Q4_1.gguf",
+        "Ternary-Bonsai-27B-dspark-bf16.gguf",
+        "Ternary-Bonsai-27B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "prism-ml/Ternary-Bonsai-1.7B-gguf",
+      "downloads": 5628,
+      "uncensored": false,
+      "official": true,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-1.7B-F16.gguf",
+        "Ternary-Bonsai-1.7B-PQ2_0.gguf",
+        "Ternary-Bonsai-1.7B-Q2_0.gguf",
+        "Ternary-Bonsai-1.7B-Q2_0_g64.gguf"
+      ]
+    },
+    {
+      "id": "prism-ml/Ternary-Bonsai-4B-gguf",
+      "downloads": 2826,
+      "uncensored": false,
+      "official": true,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-4B-F16.gguf",
+        "Ternary-Bonsai-4B-PQ2_0.gguf",
+        "Ternary-Bonsai-4B-Q2_0.gguf",
+        "Ternary-Bonsai-4B-Q2_0_g64.gguf"
+      ]
+    },
+    {
+      "id": "lmstudio-community/Bonsai-27B-GGUF",
+      "downloads": 236377,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-27B-Q1_0.gguf",
+        "mmproj-Bonsai-27B-BF16.gguf"
+      ]
+    },
+    {
+      "id": "OS-Software/Ternary-Bonsai-2-27B-Uncensored-Heretic-GGUF",
+      "downloads": 87054,
+      "uncensored": true,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-Uncensored-Heretic-PQ2_0.gguf",
+        "Ternary-Bonsai-2-27B-Uncensored-Heretic-PTQ1_0.gguf",
+        "mmproj-BF16.gguf",
+        "mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "AtomicChat/Ternary-Bonsai-2.5-27B-Uncensored-GGUF",
+      "downloads": 57244,
+      "uncensored": true,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2.5-27B-Uncensored-LoRA.gguf",
+        "Ternary-Bonsai-2.5-27B-Uncensored-PTQ1_0.gguf"
+      ]
+    },
+    {
+      "id": "OS-Software/Ternary-Bonsai-2-27B-Uncensored-Heretic-v2-GGUF",
+      "downloads": 44006,
+      "uncensored": true,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-Uncensored-Heretic-v2-PQ2_0.gguf",
+        "Ternary-Bonsai-2-27B-Uncensored-Heretic-v2-PTQ1_0.gguf",
+        "mmproj-BF16.gguf",
+        "mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "kelsey1337/Ternary-Bonsai-2.5-27B-Uncensored-MTP-GGUF",
+      "downloads": 40138,
+      "uncensored": true,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2.5-27B-Uncensored-PQ2_0-mtp.gguf",
+        "Ternary-Bonsai-2.5-27B-Uncensored-PQ2_0.gguf",
+        "Ternary-Bonsai-2.5-27B-Uncensored-PTQ1_0-mtp.gguf",
+        "Ternary-Bonsai-2.5-27B-Uncensored-PTQ1_0.gguf",
+        "Ternary-Bonsai-2.5-27B-Uncensored-Q2_0-mtp.gguf",
+        "Ternary-Bonsai-2.5-27B-Uncensored-Q2_0.gguf"
+      ]
+    },
+    {
+      "id": "BoldingBuilds/Ternary-Bonsai-2-27B-Abliterated-v2-PQ2_0-MTP-GGUF",
+      "downloads": 39382,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-Abliterated-v2-PQ2_0-MTP.gguf",
+        "Ternary-Bonsai-2-27B-Abliterated-v2-PQ2_0.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "dealignai/Bonsai-2.5-27B-UNCENSORED-GGUF",
+      "downloads": 23305,
+      "uncensored": true,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-2.5-27B-UNCENSORED-PQ2_0-mtp.gguf",
+        "Bonsai-2.5-27B-UNCENSORED-PQ2_0.gguf",
+        "Bonsai-2.5-27B-UNCENSORED-PTQ1_0-mtp.gguf",
+        "Bonsai-2.5-27B-UNCENSORED-PTQ1_0.gguf",
+        "Ternary-Bonsai-2.5-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "weareapexcreators/Bonsai-27B-LocalAI",
+      "downloads": 18767,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-27B-Q1_0.gguf",
+        "Bonsai-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "sudoingx/Ternary-Bonsai-2-27B-PTQ1_0-MTP-GGUF",
+      "downloads": 15036,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-PTQ1_0-mtp-lean.gguf",
+        "Ternary-Bonsai-2-27B-PTQ1_0-mtp.gguf"
+      ]
+    },
+    {
+      "id": "BoldingBuilds/Ternary-Bonsai-2-27B-Abliterated-v2-PTQ1_0-GGUF",
+      "downloads": 14575,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-Abliterated-v2-PTQ1_0.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "ukisai/Swift-Bonsai-2-GGUF",
+      "downloads": 11212,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Swift-Bonsai-2-PQ2_0.gguf",
+        "Swift-Bonsai-2-PTQ1_0.gguf"
+      ]
+    },
+    {
+      "id": "dealignai/Bonsai-2-27B-Ternary-CRACK-GGUF",
+      "downloads": 9304,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-2-27B-PQ2_0-CRACK.gguf"
+      ]
+    },
+    {
+      "id": "hotdogs/Ternary-Bonsai-2-27B-Uncensored-Heretic-swift_unc",
+      "downloads": 8534,
+      "uncensored": true,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-Uncensored-Heretic-swift_unc-PQ2_0.gguf",
+        "Ternary-Bonsai-2-27B-Uncensored-Heretic-swift_unc-PTQ1_0.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "Hikari07jp/Ternary-Bonsai-2-27B-Abliterated-GGUF",
+      "downloads": 7776,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-Abliterated-PQ2_0.gguf"
+      ]
+    },
+    {
+      "id": "dealignai/Bonsai-2-27B-1bit-CRACK-GGUF",
+      "downloads": 7489,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-2-27B-PTQ1_0-CRACK.gguf"
+      ]
+    },
+    {
+      "id": "ProCreations/Ternary-Bonsai-2-27B-MTP",
+      "downloads": 6690,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-PQ2_0-MTP-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "BoldingBuilds/Ternary-Bonsai-2-27B-Abliterated-PTQ1_0-GGUF",
+      "downloads": 5551,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-Abliterated-PTQ1_0.gguf"
+      ]
+    },
+    {
+      "id": "ARRANCORE/DFlash2-Ternary-Bonsai-2.5-27B-llama.cpp",
+      "downloads": 5254,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "DFlash2-Ternary-Bonsai-2.5-27B-llama.cpp-TQ2_K_Q6_K-DV98304.gguf",
+        "DFlash2-Ternary-Bonsai-2.5-27B-llama.cpp-TQ4_K.gguf",
+        "DFlash2-Ternary-Bonsai-2.5-27B-llama.cpp-TQ4_K_Q6_K.gguf",
+        "DFlash2-Ternary-Bonsai-2.5-27B-llama.cpp-TQ8_0.gguf"
+      ]
+    },
+    {
+      "id": "OS-Software/Ternary-Bonsai-2.5-27B-Uncensored-Heretic-GGUF",
+      "downloads": 5184,
+      "uncensored": true,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2.5-27B-Uncensored-Heretic-PQ2_0-mtp.gguf",
+        "Ternary-Bonsai-2.5-27B-Uncensored-Heretic-PQ2_0.gguf",
+        "Ternary-Bonsai-2.5-27B-Uncensored-Heretic-PTQ1_0-mtp.gguf",
+        "Ternary-Bonsai-2.5-27B-Uncensored-Heretic-PTQ1_0.gguf",
+        "Ternary-Bonsai-2.5-27B-Uncensored-Heretic-Q2_0-mtp.gguf",
+        "Ternary-Bonsai-2.5-27B-Uncensored-Heretic-Q2_0.gguf",
+        "Ternary-Bonsai-2.5-27B-mmproj-Q8_0.gguf",
+        "lora/Ternary-Bonsai-2.5-27B-Uncensored-Heretic-LoRA.gguf"
+      ]
+    },
+    {
+      "id": "isichan-ai/Ternary-Bonsai-2.5-27B-Unlock-GGUF",
+      "downloads": 4437,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2.5-27B-Unlock-PTQ1_0.gguf",
+        "Ternary-Bonsai-2.5-27B-Unlock.gguf"
+      ]
+    },
+    {
+      "id": "naklitechie/Qwen3.8-27B-DFlash2-ternary-bonsai2",
+      "downloads": 4119,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Qwen3.8-27B-DFlash2-r3-Q4_K_M.gguf"
+      ]
+    },
+    {
+      "id": "CaryPalmer/Ternary-Bonsai-2-27B-262k-GGUF",
+      "downloads": 4084,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-PTQ1_0-mtp-procreations.gguf"
+      ]
+    },
+    {
+      "id": "Cheurteen/Ternary-Bonsai-2-27B-Abliterated-PTQ1_0-MTP-Q4_0-GGUF",
+      "downloads": 3730,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-Abliterated-PTQ1_0-MTP-Q4_0.gguf",
+        "Ternary-Bonsai-2-27B-Abliterated-PTQ1_0-MTP-Q5_0.gguf",
+        "Ternary-Bonsai-2-27B-Abliterated-PTQ1_0.gguf"
+      ]
+    },
+    {
+      "id": "weareapexcreators/Bonsai-2.5-27B-LocalAI",
+      "downloads": 3684,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-2.5-27B-Q2_0.gguf",
+        "Bonsai-2.5-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "gaston-parravicini/Ternary-Bonsai-2-27B-Uncensored-Gaston-GGUF",
+      "downloads": 3363,
+      "uncensored": true,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-Uncensored-Gaston-PQ2_0-MTP.gguf",
+        "Ternary-Bonsai-2-27B-Uncensored-Gaston-PQ2_0.gguf",
+        "Ternary-Bonsai-2-27B-Uncensored-Gaston-PTQ1_0-MTP.gguf",
+        "Ternary-Bonsai-2-27B-Uncensored-Gaston-PTQ1_0.gguf"
+      ]
+    },
+    {
+      "id": "sahenjp/Ternary-Bonsai-2.5-27B-QSA-GGUF",
+      "downloads": 3279,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2.5-27B-PQ2_0-QSA-bonsai-v1-mtp.gguf",
+        "Ternary-Bonsai-2.5-27B-PQ2_0-QSA-bonsai-v1.gguf",
+        "Ternary-Bonsai-2.5-27B-PTQ1_0-QSA-bonsai-v1-mtp.gguf",
+        "Ternary-Bonsai-2.5-27B-PTQ1_0-QSA-bonsai-v1.gguf",
+        "Ternary-Bonsai-2.5-27B-Q2_0-QSA-bonsai-v1-mtp.gguf",
+        "Ternary-Bonsai-2.5-27B-Q2_0-QSA-bonsai-v1.gguf"
+      ]
+    },
+    {
+      "id": "BoldingBuilds/Ternary-Bonsai-2-27B-Abliterated-PQ2_0-MTP-GGUF",
+      "downloads": 2837,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-Abliterated-PQ2_0-MTP.gguf",
+        "Ternary-Bonsai-2-27B-Abliterated-PQ2_0.gguf"
+      ]
+    },
+    {
+      "id": "ProCreations/Ternary-Bonsai-2-27B-DFlash2",
+      "downloads": 2786,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-2-27B-DFlash2-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "Cyronius/Qwen3.8-27B-DFlash2-Bonsai2-ternary",
+      "downloads": 2427,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Qwen3.8-27B-DFlash2-Bonsai2-ternary.gguf"
+      ]
+    },
+    {
+      "id": "IamPradeep/Ternary-Bonsai-2-9B-GGUF-Colab-Prebuilt-GPU",
+      "downloads": 2356,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-9B-DFlash2-Q8_0.gguf",
+        "Ternary-Bonsai-2-9B-PQ2_0-MTP-Q8_0.gguf",
+        "Ternary-Bonsai-2-9B-PQ2_0.gguf",
+        "Ternary-Bonsai-2-9B-PTQ1_0.gguf",
+        "Ternary-Bonsai-2-9B-Q2_0.gguf",
+        "Ternary-Bonsai-2-9B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-2-9B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "bartowski/prism-ml_Bonsai-8B-unpacked-GGUF",
+      "downloads": 2309,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "prism-ml_Bonsai-8B-unpacked-IQ2_M.gguf",
+        "prism-ml_Bonsai-8B-unpacked-IQ3_M.gguf",
+        "prism-ml_Bonsai-8B-unpacked-IQ3_XS.gguf",
+        "prism-ml_Bonsai-8B-unpacked-IQ3_XXS.gguf",
+        "prism-ml_Bonsai-8B-unpacked-IQ4_NL.gguf",
+        "prism-ml_Bonsai-8B-unpacked-IQ4_XS.gguf",
+        "prism-ml_Bonsai-8B-unpacked-Q2_K.gguf",
+        "prism-ml_Bonsai-8B-unpacked-Q2_K_L.gguf",
+        "prism-ml_Bonsai-8B-unpacked-Q3_K_L.gguf",
+        "prism-ml_Bonsai-8B-unpacked-Q3_K_M.gguf",
+        "prism-ml_Bonsai-8B-unpacked-Q3_K_S.gguf",
+        "prism-ml_Bonsai-8B-unpacked-Q3_K_XL.gguf",
+        "prism-ml_Bonsai-8B-unpacked-Q4_0.gguf",
+        "prism-ml_Bonsai-8B-unpacked-Q4_1.gguf",
+        "prism-ml_Bonsai-8B-unpacked-Q4_K_L.gguf",
+        "prism-ml_Bonsai-8B-unpacked-Q4_K_M.gguf",
+        "prism-ml_Bonsai-8B-unpacked-Q4_K_S.gguf",
+        "prism-ml_Bonsai-8B-unpacked-Q5_K_L.gguf",
+        "prism-ml_Bonsai-8B-unpacked-Q5_K_M.gguf",
+        "prism-ml_Bonsai-8B-unpacked-Q5_K_S.gguf",
+        "prism-ml_Bonsai-8B-unpacked-Q6_K.gguf",
+        "prism-ml_Bonsai-8B-unpacked-Q6_K_L.gguf",
+        "prism-ml_Bonsai-8B-unpacked-Q8_0.gguf",
+        "prism-ml_Bonsai-8B-unpacked-bf16.gguf",
+        "prism-ml_Bonsai-8B-unpacked-imatrix.gguf"
+      ]
+    },
+    {
+      "id": "dealignai/Bonsai-27b-Ternary-CRACK-GGUF",
+      "downloads": 2279,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-27b-Ternary-CRACK-Q2_0.gguf",
+        "mmproj-Bonsai-27b-Ternary-CRACK-F16.gguf"
+      ]
+    },
+    {
+      "id": "IamPradeep/Ternary-Bonsai-2.5-27B-GGUF-Colab-Prebuilt-GPU",
+      "downloads": 2270,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2.5-27B-PQ2_0-mtp.gguf",
+        "Ternary-Bonsai-2.5-27B-PQ2_0.gguf",
+        "Ternary-Bonsai-2.5-27B-PTQ1_0-mtp.gguf",
+        "Ternary-Bonsai-2.5-27B-PTQ1_0.gguf",
+        "Ternary-Bonsai-2.5-27B-Q2_0-mtp.gguf",
+        "Ternary-Bonsai-2.5-27B-Q2_0.gguf",
+        "Ternary-Bonsai-2.5-27B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-2.5-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "Kujira/Ternary-Bonsai-2.5-27B-CHiPS-Abliterated-GGUF",
+      "downloads": 2260,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2.5-27B-CHiPS-Abliterated-Q2_0-mtp.gguf"
+      ]
+    },
+    {
+      "id": "dealignai/Bonsai-27b-1bit-CRACK-GGUF",
+      "downloads": 2221,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-27b-1bit-CRACK-Q1_0.gguf",
+        "mmproj-Bonsai-27b-1bit-CRACK-F16.gguf"
+      ]
+    },
+    {
+      "id": "blearyhope/Ternary-Bonsai-2.5-27B-GGUF",
+      "downloads": 2042,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2.5-27B-PQ2_0-mtp.gguf",
+        "Ternary-Bonsai-2.5-27B-PQ2_0.gguf",
+        "Ternary-Bonsai-2.5-27B-PTQ1_0-mtp.gguf",
+        "Ternary-Bonsai-2.5-27B-PTQ1_0.gguf",
+        "Ternary-Bonsai-2.5-27B-Q2_0-mtp.gguf",
+        "Ternary-Bonsai-2.5-27B-Q2_0.gguf",
+        "Ternary-Bonsai-2.5-27B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-2.5-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "PhillyLabs/Ternary-Bonsai-2-27B-ABLITERATED-UNCENSORED-PHILADELPHIA-CLASS-GGUF",
+      "downloads": 1905,
+      "uncensored": true,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-2-27B-Philadelphia-Class-MIXED-PTQ1-Q4_0.gguf",
+        "Bonsai-2-27B-Philadelphia-Class-MIXED-PTQ1-Q8_0.gguf",
+        "compact/Ternary-Bonsai-2-27B-PTQ1_0.gguf",
+        "compact/adapter.gguf"
+      ]
+    },
+    {
+      "id": "ManniX-ITA/Ternary-Bonsai-2-27B-MTP-GGUF",
+      "downloads": 1816,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-PQ2_0-MTP.gguf",
+        "Ternary-Bonsai-2-27B-PTQ1_0-MTP.gguf"
+      ]
+    },
+    {
+      "id": "AtomicChat/Ternary-Bonsai-2-27B-Uncensored-LoRA-GGUF",
+      "downloads": 1756,
+      "uncensored": true,
+      "official": false,
+      "gated": false,
+      "files": [
+        "bonsai2-27b-uncensored-own38-lora.gguf",
+        "bonsai2-27b-uncensored-own42-layers15-63-lora.gguf",
+        "bonsai2-27b-uncensored-own42-lora.gguf"
+      ]
+    },
+    {
+      "id": "J0kerMDK/Ternary-Bonsai-2.5-27B-GGUF",
+      "downloads": 1726,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2.5-27B-PQ2_0-mtp.gguf",
+        "Ternary-Bonsai-2.5-27B-PQ2_0.gguf",
+        "Ternary-Bonsai-2.5-27B-PTQ1_0-mtp.gguf",
+        "Ternary-Bonsai-2.5-27B-PTQ1_0.gguf",
+        "Ternary-Bonsai-2.5-27B-Q2_0-mtp.gguf",
+        "Ternary-Bonsai-2.5-27B-Q2_0.gguf",
+        "Ternary-Bonsai-2.5-27B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-2.5-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "FKZWT/Ternary-Bonsai-2.5-27B-GGUF",
+      "downloads": 1705,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2.5-27B-PQ2_0-mtp.gguf",
+        "Ternary-Bonsai-2.5-27B-PQ2_0.gguf",
+        "Ternary-Bonsai-2.5-27B-PTQ1_0-mtp.gguf",
+        "Ternary-Bonsai-2.5-27B-PTQ1_0.gguf",
+        "Ternary-Bonsai-2.5-27B-Q2_0-mtp.gguf",
+        "Ternary-Bonsai-2.5-27B-Q2_0.gguf",
+        "Ternary-Bonsai-2.5-27B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-2.5-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "Rootkit7/Ternary-Bonsai-4B-abliterated",
+      "downloads": 1654,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-4B-abliterated-F16.gguf",
+        "Ternary-Bonsai-4B-abliterated-Q4_K_M.gguf",
+        "Ternary-Bonsai-4B-abliterated-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "hotdogs/Ternary-Bonsai-2-27B-Abliterated-swift-cap-PQ2_0-MTP",
+      "downloads": 1637,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-Abliterated-swift-cap-PQ2_0-MTP.gguf",
+        "Ternary-Bonsai-2-27B-Abliterated-swift-cap-PQ2_0.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "luvette/Ternary-Bonsai-2-9B-Decisive-V2-GGUF",
+      "downloads": 1576,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-9B-Decisive-V2-MTP.gguf",
+        "Ternary-Bonsai-2-9B-Decisive-V2-q6pa-MTP.gguf",
+        "Ternary-Bonsai-2-9B-Decisive-V2-q6pa.gguf",
+        "Ternary-Bonsai-2-9B-Decisive-V2.gguf"
+      ]
+    },
+    {
+      "id": "suryatmodulus/Ternary-Bonsai-2-4B-gguf",
+      "downloads": 1568,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-4B-DFlash2-BF16.gguf",
+        "Ternary-Bonsai-2-4B-PQ2_0-MTP-Q8_0.gguf",
+        "Ternary-Bonsai-2-4B-PQ2_0.gguf",
+        "Ternary-Bonsai-2-4B-PTQ1_0.gguf",
+        "Ternary-Bonsai-2-4B-Q2_0.gguf",
+        "Ternary-Bonsai-2-4B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-2-4B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "ayshinko/Bonsai-2-27B-PTQ1_0-MTP-Uncensored-Ready-GGUF",
+      "downloads": 1545,
+      "uncensored": true,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-2-27B-PTQ1_0-MTP-Q8_0.gguf",
+        "adapters/bonsai-abliterate-lora.gguf"
+      ]
+    },
+    {
+      "id": "Harsha001/Ternary-Bonsai-2.5-27B-Uncensored-ROCmFPX",
+      "downloads": 1531,
+      "uncensored": true,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2.5-27B-Uncensored-Q1_0_ROCMFPT.gguf",
+        "Ternary-Bonsai-2.5-27B-mmproj-BF16.gguf"
+      ]
+    },
+    {
+      "id": "ProCreations/bonsai-2-27b-gsq-rco-gguf",
+      "downloads": 1407,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "bonsai-2-27b-gsq-rco-PTQ1_0.gguf"
+      ]
+    },
+    {
+      "id": "hotdogs/jev-Ternary-Bonsai-2-27B-Abliterated-PTQ1_0",
+      "downloads": 1360,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-Q8_0.gguf",
+        "jev-Ternary-Bonsai-2-27B-Abliterated-PTQ1_0.gguf"
+      ]
+    },
+    {
+      "id": "Override-6/Ternary-Bonsai-2-27B-abliterated-gguf",
+      "downloads": 1329,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-PTQ1_0-abliterated.gguf"
+      ]
+    },
+    {
+      "id": "AtomicChat/Ternary-Bonsai-2-9B-Uncensored-LoRA-GGUF",
+      "downloads": 1308,
+      "uncensored": true,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-9B-Uncensored-LoRA.gguf"
+      ]
+    },
+    {
+      "id": "ayshinko/Swift-Bonsai-2-27B-Katana-MTP-GGUF",
+      "downloads": 1300,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Swift-Bonsai-2-27B-Katana-PTQ1_0-MTP-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "vcruz305/Bonsai-27B-GGUF",
+      "downloads": 1290,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-27B-IQ4_XS.gguf",
+        "Bonsai-27B-Q3_K_M.gguf",
+        "Bonsai-27B-Q4_K_M.gguf",
+        "Bonsai-27B-Q5_K_M.gguf",
+        "Bonsai-27B-Q6_K.gguf",
+        "Bonsai-27B-Q8_0.gguf",
+        "Bonsai-27B-mmproj-BF16.gguf",
+        "Bonsai-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "HybridRMD/Ternary-Bonsai-2-27B-Heretic-Satellite",
+      "downloads": 1276,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-Heretic-Satellite-F16.gguf",
+        "Ternary-Bonsai-2-27B-Heretic-Satellite-Q2_K.gguf",
+        "Ternary-Bonsai-2-27B-Heretic-Satellite-Q4_K_M.gguf",
+        "Ternary-Bonsai-2-27B-Heretic-Satellite-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "TechnoBaptist/Ternary-Bonsai-2.5-27B-Uncensored-GGUF",
+      "downloads": 1274,
+      "uncensored": true,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2.5-27B-Uncensored-LoRA.gguf",
+        "Ternary-Bonsai-2.5-27B-Uncensored-PTQ1_0.gguf"
+      ]
+    },
+    {
+      "id": "Hikari07jp/Ternary-Bonsai-27B-Abliterated-LowDeg-GGUF",
+      "downloads": 1268,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-27B-Abliterated-LowDeg-Q2_0.gguf"
+      ]
+    },
+    {
+      "id": "suryatmodulus/Ternary-Bonsai-2-9B-gguf",
+      "downloads": 1233,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-9B-DFlash2-Q8_0.gguf",
+        "Ternary-Bonsai-2-9B-PQ2_0-MTP-Q8_0.gguf",
+        "Ternary-Bonsai-2-9B-PQ2_0.gguf",
+        "Ternary-Bonsai-2-9B-PTQ1_0.gguf",
+        "Ternary-Bonsai-2-9B-Q2_0.gguf",
+        "Ternary-Bonsai-2-9B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-2-9B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "henceiusegentoo/Ternary-Bonsai-2-24B-PTQ1_0-GGUF",
+      "downloads": 1228,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-24B-PTQ1_0.gguf"
+      ]
+    },
+    {
+      "id": "Bestbug/Swift-Bonsai-2-PQ2_0-MTP-Q8_0",
+      "downloads": 1184,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Swift-Bonsai-2-PQ2_0-MTP-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "y0uq/Ternary-Bonsai-2-27B-Q2_0-MTP",
+      "downloads": 1138,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-Q2_0-MTP.gguf"
+      ]
+    },
+    {
+      "id": "IamPradeep/Ternary-Bonsai-2-27B-GGUF-Colab-Prebuilt-GPU",
+      "downloads": 1114,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-F16.gguf",
+        "Ternary-Bonsai-2-27B-PQ2_0.gguf",
+        "Ternary-Bonsai-2-27B-PTQ1_0.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "Tsunderee/Inkling-2-Mini-Bonsai-QAT-GGUF",
+      "downloads": 1106,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Inkling-2-Mini-Bonsai-QAT-bonsai_6g1-step60.gguf",
+        "Inkling-2-Mini-Bonsai-QAT-bonsai_6g1-step75.gguf"
+      ]
+    },
+    {
+      "id": "AtomicChat/Ternary-Bonsai-2.5-27B-Uncensored-LoRA-GGUF",
+      "downloads": 1102,
+      "uncensored": true,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2.5-27B-Uncensored-LoRA.gguf"
+      ]
+    },
+    {
+      "id": "millrace-ai/qwenpu-bonsai-9b-stock-prism",
+      "downloads": 1032,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-2-9B-PQ2_0-QwenPU-Stock-Prism.gguf"
+      ]
+    },
+    {
+      "id": "darkmaniac7/TokForge-Bonsai-2-27B-GGUF",
+      "downloads": 1019,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-PQ2_0.gguf",
+        "Ternary-Bonsai-2-27B-PTQ1_0-MTP.gguf",
+        "Ternary-Bonsai-2-27B-PTQ1_0.gguf"
+      ]
+    },
+    {
+      "id": "Danny-Dasilva/Bonsai-27B-antidoom-1bit-DSpark",
+      "downloads": 977,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-27B-antidoom-1bit-Q1_0.gguf",
+        "Bonsai-27B-dspark-Q4_1.gguf",
+        "Bonsai-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "ldov/Ternary-Bonsai-2-27B-gguf",
+      "downloads": 919,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-F16.gguf",
+        "Ternary-Bonsai-2-27B-PQ2_0.gguf",
+        "Ternary-Bonsai-2-27B-PTQ1_0.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "marcosremar2/bonsai2-2b-ptbr-npc",
+      "downloads": 877,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "bonsai2-2b-ptbr-npc-24k-PTQ1_0.gguf",
+        "bonsai2-2b-ptbr-npc-PTQ1_0.gguf"
+      ]
+    },
+    {
+      "id": "asimfiles/Ternary-Bonsai-2-27B-Pulse",
+      "downloads": 870,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-dspark-dflash-v1-Q4_0.gguf",
+        "Ternary-Bonsai-2-27B-dspark-dflash-v2-Q4_K_M.gguf"
+      ]
+    },
+    {
+      "id": "millrace-ai/qwenpu-bonsai-4b-stock-prism",
+      "downloads": 858,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-2-4B-PQ2_0-QwenPU-Stock-Prism.gguf"
+      ]
+    },
+    {
+      "id": "Schiltmans/Ternary-Bonsai-2-27B-DFlash2-ft5-GGUF",
+      "downloads": 850,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-DFlash2-ft5-Q2_K.gguf",
+        "Ternary-Bonsai-2-27B-DFlash2-ft5-Q4_K_M.gguf",
+        "Ternary-Bonsai-2-27B-DFlash2-ft5-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "Aatricks/bonsai-image-ternary-4B-FLUX2-klein-GGUF",
+      "downloads": 841,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "bonsai-flux2-klein-ternary-q2_k.gguf"
+      ]
+    },
+    {
+      "id": "empyrealworks/Ternary-Bonsai-2-9B-PTQ1_0-MTP-GGUF",
+      "downloads": 782,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-9B-PTQ1_0-MTP-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "Cheurteen/Ternary-Bonsai-27B-Abliterated-LowDeg-GGUF",
+      "downloads": 780,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-27B-Abliterated-LowDeg-Q4_0-p0123.gguf",
+        "Ternary-Bonsai-27B-Abliterated-LowDeg-Q4_0-p0to7.gguf",
+        "Ternary-Bonsai-27B-Abliterated-LowDeg-Q4_0.gguf"
+      ]
+    },
+    {
+      "id": "dakebakery/Bonsai-JEV",
+      "downloads": 775,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-PQ2_0.gguf",
+        "Ternary-Bonsai-2-27B-PTQ1_0.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-Q8_0.gguf",
+        "adapter/adapter.gguf",
+        "adapter/adapter_f16.gguf"
+      ]
+    },
+    {
+      "id": "darkmaniac7/TokForge-Bonsai-2-27B-Abliterated-GGUF",
+      "downloads": 763,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-Abliterated-v2-PQ2_0-MTP.gguf"
+      ]
+    },
+    {
+      "id": "NOhhh/Ternary-Bonsai-2-27B-Speculative-Drafters",
+      "downloads": 746,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-DFlash2-SVD-r256-QAT-K3-Q4_K.gguf",
+        "Ternary-Bonsai-2-27B-DFlash2-ft5-asym-Q2_K-FC-FullRank.gguf",
+        "Ternary-Bonsai-2-27B-Eagle-Lite-M4-Q4_K.gguf"
+      ]
+    },
+    {
+      "id": "decent-jawfish/bonsai-2-27b-mtp",
+      "downloads": 709,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-2-27B-PQ2_0-MTP.gguf"
+      ]
+    },
+    {
+      "id": "W-Zil/Bonsai_2_27b_VL_Uncensored-PTQ1_PTQ2-MTP",
+      "downloads": 701,
+      "uncensored": true,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-Abliterated-PQ2_0-MTP.gguf",
+        "Ternary-Bonsai-2-27B-Uncensored-Heretic-PTQ1_0.gguf",
+        "mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "darkmaniac7/TokForge-Bonsai-Image-4B-GGUF",
+      "downloads": 693,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Qwen3-4B-Q4_K_M.gguf",
+        "bonsai_klein_official_tq2g128.gguf"
+      ]
+    },
+    {
+      "id": "tanman24/Bonsai-2-27B-S10-GGUF",
+      "downloads": 683,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai2-27B-PTQ1_0-Condensed-P2TG-mtp-v2.gguf",
+        "Bonsai2-27B-PTQ1_0-Condensed-P2TG-mtp.gguf",
+        "Bonsai2-27B-PTQ1_0-Condensed-P2TG.gguf"
+      ]
+    },
+    {
+      "id": "jinreiyu/Bonsai-REDUX2-GGUF-Q4_K_M-BLANK-PRIMED-V5-LeanV2-gguf",
+      "downloads": 682,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-REDUX2-BLANKPRIMER-REDUX5-V5-Lean-V2.gguf",
+        "Bonsai-REDUX2-BLANKPRIMER-V5-Lean.gguf",
+        "Bonsai-REDUX2-Johnny-V3-Q4_K_M.gguf",
+        "Bonsai-REDUX2-Johnny-V4-Lean.gguf"
+      ]
+    },
+    {
+      "id": "mradermacher/Ternary-Bonsai-2-9B-hf-bf16-GGUF",
+      "downloads": 665,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-9B-hf-bf16.TQ1_0.gguf",
+        "Ternary-Bonsai-2-9B-hf-bf16.TQ2_0.gguf",
+        "Ternary-Bonsai-2-9B-hf-bf16.mmproj-Q8_0.gguf",
+        "Ternary-Bonsai-2-9B-hf-bf16.mmproj-f16.gguf"
+      ]
+    },
+    {
+      "id": "m06ster/Ternary-Bonsai-2-2B-gguf",
+      "downloads": 657,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-2B-PQ2_0.gguf",
+        "Ternary-Bonsai-2-2B-PTQ1_0.gguf",
+        "Ternary-Bonsai-2-2B-Q2_0.gguf",
+        "Ternary-Bonsai-2-2B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-2-2B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "IamPradeep/Ternary-Bonsai-27B-GGUF-Colab-Prebuilt-GPU",
+      "downloads": 644,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-27B-F16.gguf",
+        "Ternary-Bonsai-27B-PQ2_0.gguf",
+        "Ternary-Bonsai-27B-Q2_0.gguf",
+        "Ternary-Bonsai-27B-Q2_g64.gguf",
+        "Ternary-Bonsai-27B-dspark-Q4_1.gguf",
+        "Ternary-Bonsai-27B-dspark-bf16.gguf",
+        "Ternary-Bonsai-27B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "aloksabade/Bonsai-2-27b-Frankenlooped-PQ2-GGUF",
+      "downloads": 633,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-mmproj-F16.gguf",
+        "Ternary-Bonsai-2-31B-Looping-PQ2_0.gguf"
+      ]
+    },
+    {
+      "id": "jinreiyu/Bonsai-REDUX2-gguf-Q2_K-altered",
+      "downloads": 631,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-REDUX2-altered-Q2_K.gguf"
+      ]
+    },
+    {
+      "id": "Green-Sky/bonsai-image-ternary-4B-GGUF",
+      "downloads": 618,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "bonsai_image_4b-mod_q8_0-q2_0.gguf",
+        "bonsai_image_4b-q2_0.gguf"
+      ]
+    },
+    {
+      "id": "OS-Software/Ternary-Bonsai-27B-heretic-ja-GGUF",
+      "downloads": 618,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-27B-heretic-ja-Q2_0.gguf",
+        "Ternary-Bonsai-27B-heretic-ja-Q2_g64.gguf",
+        "Ternary-Bonsai-27B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "leeaandrob/Bonsai-27B-1bit-gguf",
+      "downloads": 599,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-27B-Q1_0.gguf",
+        "Bonsai-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "Green-Sky/bonsai-image-binary-4B-GGUF",
+      "downloads": 563,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "bonsai_image_4b-mod_q8_0-q1_0.gguf",
+        "bonsai_image_4b-q1_0.gguf"
+      ]
+    },
+    {
+      "id": "HirCoir/Ternary-Bonsai-2.5-27B-Repack",
+      "downloads": 556,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2.5-27B-PTQ1_0-mtp.gguf"
+      ]
+    },
+    {
+      "id": "shunmoridev/Qwen3.8-27B-TwinTurbo-Residual-Bonsai-2-PQ2_0-GGUF",
+      "downloads": 533,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Qwen3.8-27B-TwinTurbo-Residual-Bonsai-2-PQ2_0.gguf"
+      ]
+    },
+    {
+      "id": "NoxNotreve/Ternary-Bonsai-2-27B-gguf",
+      "downloads": 500,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-F16.gguf",
+        "Ternary-Bonsai-2-27B-PQ2_0.gguf",
+        "Ternary-Bonsai-2-27B-PTQ1_0.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "mradermacher/Llama-3.1-Bonsaikraft-8B-Instruct-i1-GGUF",
+      "downloads": 484,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Llama-3.1-Bonsaikraft-8B-Instruct.i1-IQ1_M.gguf",
+        "Llama-3.1-Bonsaikraft-8B-Instruct.i1-IQ1_S.gguf",
+        "Llama-3.1-Bonsaikraft-8B-Instruct.i1-IQ2_M.gguf",
+        "Llama-3.1-Bonsaikraft-8B-Instruct.i1-IQ2_S.gguf",
+        "Llama-3.1-Bonsaikraft-8B-Instruct.i1-IQ2_XS.gguf",
+        "Llama-3.1-Bonsaikraft-8B-Instruct.i1-IQ2_XXS.gguf",
+        "Llama-3.1-Bonsaikraft-8B-Instruct.i1-IQ3_M.gguf",
+        "Llama-3.1-Bonsaikraft-8B-Instruct.i1-IQ3_S.gguf",
+        "Llama-3.1-Bonsaikraft-8B-Instruct.i1-IQ3_XS.gguf",
+        "Llama-3.1-Bonsaikraft-8B-Instruct.i1-IQ3_XXS.gguf",
+        "Llama-3.1-Bonsaikraft-8B-Instruct.i1-IQ4_XS.gguf",
+        "Llama-3.1-Bonsaikraft-8B-Instruct.i1-Q2_K.gguf",
+        "Llama-3.1-Bonsaikraft-8B-Instruct.i1-Q3_K_L.gguf",
+        "Llama-3.1-Bonsaikraft-8B-Instruct.i1-Q3_K_M.gguf",
+        "Llama-3.1-Bonsaikraft-8B-Instruct.i1-Q3_K_S.gguf",
+        "Llama-3.1-Bonsaikraft-8B-Instruct.i1-Q4_0.gguf",
+        "Llama-3.1-Bonsaikraft-8B-Instruct.i1-Q4_0_4_4.gguf",
+        "Llama-3.1-Bonsaikraft-8B-Instruct.i1-Q4_0_4_8.gguf",
+        "Llama-3.1-Bonsaikraft-8B-Instruct.i1-Q4_0_8_8.gguf",
+        "Llama-3.1-Bonsaikraft-8B-Instruct.i1-Q4_K_M.gguf",
+        "Llama-3.1-Bonsaikraft-8B-Instruct.i1-Q4_K_S.gguf",
+        "Llama-3.1-Bonsaikraft-8B-Instruct.i1-Q5_K_M.gguf",
+        "Llama-3.1-Bonsaikraft-8B-Instruct.i1-Q5_K_S.gguf",
+        "Llama-3.1-Bonsaikraft-8B-Instruct.i1-Q6_K.gguf"
+      ]
+    },
+    {
+      "id": "luvette/Ternary-Bonsai-2-9B-Decisive-GGUF",
+      "downloads": 478,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-9B-Q2_0-Decisive.gguf"
+      ]
+    },
+    {
+      "id": "nesoai-dev-org/prism-ml-Ternary-Bonsai-2-27B-gguf",
+      "downloads": 459,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-F16.gguf",
+        "Ternary-Bonsai-2-27B-PQ2_0.gguf",
+        "Ternary-Bonsai-2-27B-PTQ1_0.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "ldov/Ternary-Bonsai-2-27B-Uncensored-Heretic-GGUF",
+      "downloads": 450,
+      "uncensored": true,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-Uncensored-Heretic-PQ2_0.gguf",
+        "Ternary-Bonsai-2-27B-Uncensored-Heretic-PTQ1_0.gguf",
+        "mmproj-BF16.gguf",
+        "mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "millrace-ai/qwenpu-bonsai",
+      "downloads": 442,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-27B-Q1_0-QwenPU-stories260k.gguf"
+      ]
+    },
+    {
+      "id": "AtomicChat/Ternary-Bonsai-2-4B-Uncensored-LoRA-GGUF",
+      "downloads": 440,
+      "uncensored": true,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-4B-Uncensored-LoRA.gguf"
+      ]
+    },
+    {
+      "id": "distributedcognition/Ternary-Bonsai-2-27B-abliterated",
+      "downloads": 423,
+      "uncensored": false,
+      "official": false,
+      "gated": true,
+      "files": [
+        "gguf/Ternary-Bonsai-2-27B-abliterated-df32k-PQ2_0.gguf",
+        "gguf/Ternary-Bonsai-2-27B-abliterated-df32k-PTQ1_0.gguf",
+        "glp/Ternary-Bonsai-2-27B-GLP-64-a0.80.gguf",
+        "glp/Ternary-Bonsai-2-27B-GLP-64-a1.0.gguf",
+        "glp/Ternary-Bonsai-2-27B-GLP-gated-a1.0.gguf",
+        "mirror/Ternary-Bonsai-2-27B-PTQ1_0.gguf"
+      ]
+    },
+    {
+      "id": "developerjeremylive/Ternary-Bonsai-2-27B-gguf-etheroi",
+      "downloads": 411,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-F16.gguf",
+        "Ternary-Bonsai-2-27B-PQ2_0.gguf",
+        "Ternary-Bonsai-2-27B-PTQ1_0.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "hyperionaidev/Bonsai-8B-tvbox-GGUF",
+      "downloads": 411,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "b8-q1-hml.gguf"
+      ]
+    },
+    {
+      "id": "killy369/Ternary-Bonsai-2-27B-MTP-drafter-GGUF",
+      "downloads": 410,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "mtp-bonsai2-native-v5b-dv64k.gguf"
+      ]
+    },
+    {
+      "id": "kristobalus/Ternary-Bonsai-2-27B-DFlash2-dv98304-GGUF",
+      "downloads": 400,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-2-27B-DFlash2-Q4_K_M-dv81920.gguf",
+        "Bonsai-2-27B-DFlash2-Q4_K_M-dv98304.gguf"
+      ]
+    },
+    {
+      "id": "suryatmodulus/Ternary-Bonsai-2-2B-gguf",
+      "downloads": 391,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-2B-PQ2_0.gguf",
+        "Ternary-Bonsai-2-2B-PTQ1_0.gguf",
+        "Ternary-Bonsai-2-2B-Q2_0.gguf",
+        "Ternary-Bonsai-2-2B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-2-2B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "AtomicChat/Ternary-Bonsai-2-2B-Uncensored-LoRA-GGUF",
+      "downloads": 387,
+      "uncensored": true,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-2B-Uncensored-LoRA.gguf"
+      ]
+    },
+    {
+      "id": "empyrealworks/Ternary-Bonsai-2.5-27B-DFlash2-GGUF",
+      "downloads": 368,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2.5-27B-DFlash2-Q4_K_M-dv98304.gguf"
+      ]
+    },
+    {
+      "id": "hyperionaidev/Ternary-Bonsai-4B-tvbox-GGUF",
+      "downloads": 360,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "tb4-q20-hml.gguf"
+      ]
+    },
+    {
+      "id": "vinpix/Ternary-Bonsai-27B-Stock-MTP-GGUF",
+      "downloads": 359,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-27B-MTP-Q2_K.gguf",
+        "Ternary-Bonsai-27B-MTP-TQ2_0.gguf"
+      ]
+    },
+    {
+      "id": "livadies/Bonsai-27B-Android-Local",
+      "downloads": 348,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "models/Bonsai-27B-Q1_0.gguf"
+      ]
+    },
+    {
+      "id": "nesoai-dev/prism-ml-Ternary-Bonsai-2-27B-gguf",
+      "downloads": 342,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-F16.gguf",
+        "Ternary-Bonsai-2-27B-PQ2_0.gguf",
+        "Ternary-Bonsai-2-27B-PTQ1_0.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "ManniX-ITA/Ternary-Bonsai-2-27B-CRACK-MTP-GGUF",
+      "downloads": 330,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-2-27B-PQ2_0-CRACK-MTP.gguf"
+      ]
+    },
+    {
+      "id": "korokoboom/Bonsai-2-9b-Shakespeare-SFT",
+      "downloads": 316,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "BonsaiShakespeareV3.gguf"
+      ]
+    },
+    {
+      "id": "j955229/Swift-Bonsai-2-Uncensor-PQ2_0",
+      "downloads": 302,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Swift-Bonsai-2-Uncensor-PQ2_0.gguf"
+      ]
+    },
+    {
+      "id": "LlamaPal/Ternary-Bonsai-2-4B-Q2_0-GGUF",
+      "downloads": 301,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-4B-Q2_0.gguf"
+      ]
+    },
+    {
+      "id": "LlamaPal/Ternary-Bonsai-8B-Q2_0_g64-GGUF",
+      "downloads": 298,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-8B-Q2_0_g64.gguf"
+      ]
+    },
+    {
+      "id": "AI-Joe-git/Bonsai-27B-gguf",
+      "downloads": 293,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-27B-F16.gguf",
+        "Bonsai-27B-Q1_0.gguf",
+        "Bonsai-27B-dspark-Q4_1.gguf",
+        "Bonsai-27B-dspark-bf16.gguf",
+        "Bonsai-27B-mmproj-BF16.gguf",
+        "Bonsai-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "timfromhcs/Ternary-Bonsai-2-27B-Abliterated-v2-PQ2_0-MTP-GGUF",
+      "downloads": 290,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-Abliterated-v2-PQ2_0-MTP.gguf",
+        "Ternary-Bonsai-2-27B-Abliterated-v2-PQ2_0.gguf"
+      ]
+    },
+    {
+      "id": "mradermacher/bonsai-2b-GGUF",
+      "downloads": 288,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "bonsai-2b.IQ4_XS.gguf",
+        "bonsai-2b.Q2_K.gguf",
+        "bonsai-2b.Q3_K_L.gguf",
+        "bonsai-2b.Q3_K_M.gguf",
+        "bonsai-2b.Q3_K_S.gguf",
+        "bonsai-2b.Q4_K_M.gguf",
+        "bonsai-2b.Q4_K_S.gguf",
+        "bonsai-2b.Q5_K_M.gguf",
+        "bonsai-2b.Q5_K_S.gguf",
+        "bonsai-2b.Q6_K.gguf",
+        "bonsai-2b.Q8_0.gguf",
+        "bonsai-2b.f16.gguf"
+      ]
+    },
+    {
+      "id": "webmp3/Sakura-Micro-Bonsai-2-GSQ-RCO",
+      "downloads": 287,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Sakura-Micro-Bonsai-2-GSQ-RCO-TQ1_0-5.3GiB.gguf"
+      ]
+    },
+    {
+      "id": "cocktailpeanut/Bonsai-27B-gguf",
+      "downloads": 282,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-27B-F16.gguf",
+        "Bonsai-27B-Q1_0.gguf",
+        "Bonsai-27B-dspark-Q4_1.gguf",
+        "Bonsai-27B-dspark-bf16.gguf",
+        "Bonsai-27B-mmproj-BF16.gguf",
+        "Bonsai-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "mradermacher/Llama-3.1-Bonsaikraft-8B-Instruct-GGUF",
+      "downloads": 275,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Llama-3.1-Bonsaikraft-8B-Instruct.IQ4_XS.gguf",
+        "Llama-3.1-Bonsaikraft-8B-Instruct.Q2_K.gguf",
+        "Llama-3.1-Bonsaikraft-8B-Instruct.Q3_K_L.gguf",
+        "Llama-3.1-Bonsaikraft-8B-Instruct.Q3_K_M.gguf",
+        "Llama-3.1-Bonsaikraft-8B-Instruct.Q3_K_S.gguf",
+        "Llama-3.1-Bonsaikraft-8B-Instruct.Q4_0_4_4.gguf",
+        "Llama-3.1-Bonsaikraft-8B-Instruct.Q4_K_M.gguf",
+        "Llama-3.1-Bonsaikraft-8B-Instruct.Q4_K_S.gguf",
+        "Llama-3.1-Bonsaikraft-8B-Instruct.Q5_K_M.gguf",
+        "Llama-3.1-Bonsaikraft-8B-Instruct.Q5_K_S.gguf",
+        "Llama-3.1-Bonsaikraft-8B-Instruct.Q6_K.gguf",
+        "Llama-3.1-Bonsaikraft-8B-Instruct.Q8_0.gguf",
+        "Llama-3.1-Bonsaikraft-8B-Instruct.f16.gguf"
+      ]
+    },
+    {
+      "id": "AI-Joe-git/Ternary-Bonsai-27B-gguf",
+      "downloads": 273,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-27B-F16.gguf",
+        "Ternary-Bonsai-27B-PQ2_0.gguf",
+        "Ternary-Bonsai-27B-Q2_0.gguf",
+        "Ternary-Bonsai-27B-Q2_g64.gguf",
+        "Ternary-Bonsai-27B-dspark-Q4_1.gguf",
+        "Ternary-Bonsai-27B-dspark-bf16.gguf",
+        "Ternary-Bonsai-27B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "Kingman007/Ternary-Bonsai-27B-gguf",
+      "downloads": 269,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-27B-F16.gguf",
+        "Ternary-Bonsai-27B-PQ2_0.gguf",
+        "Ternary-Bonsai-27B-Q2_0.gguf",
+        "Ternary-Bonsai-27B-Q2_g64.gguf",
+        "Ternary-Bonsai-27B-dspark-Q4_1.gguf",
+        "Ternary-Bonsai-27B-dspark-bf16.gguf",
+        "Ternary-Bonsai-27B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "HYDRACODEX/Ternary-Bonsai-2-27B-gguf-plus",
+      "downloads": 260,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-F16.gguf",
+        "Ternary-Bonsai-2-27B-PQ2_0.gguf",
+        "Ternary-Bonsai-2-27B-PTQ1_0.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "millrace-ai/qwenpu-bonsai-27b-stock-prism",
+      "downloads": 259,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "stock-prism-b12128/Bonsai-27B-Q1_0-QwenPU-Stock-Prism-b12128.gguf",
+        "stock-prism/Bonsai-27B-Q1_0-QwenPU-Stock-Prism-b9596.gguf"
+      ]
+    },
+    {
+      "id": "IamPradeep/Bonsai-8B-1bit-GGUF-Colab-Pre-built",
+      "downloads": 258,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-8B.gguf"
+      ]
+    },
+    {
+      "id": "Danny-Dasilva/Ternary-Bonsai-27B-antidoom-DSpark",
+      "downloads": 253,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-27B-antidoom-Q2_0.gguf",
+        "Ternary-Bonsai-27B-dspark-Q4_1.gguf",
+        "Ternary-Bonsai-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "groxaxo/Ternary-Bonsai-2-27B-PTQ1_0-and-own42-LoRA-GGUF",
+      "downloads": 250,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-PTQ1_0.gguf",
+        "bonsai2-27b-abliterate-own42-lora.gguf"
+      ]
+    },
+    {
+      "id": "Joeyrival/Bonsai-8B-gguf",
+      "downloads": 249,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-8B-Q1_0.gguf",
+        "Bonsai-8B.gguf"
+      ]
+    },
+    {
+      "id": "qelulab/bonsai-27b",
+      "downloads": 245,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-27B-Q1_0.gguf"
+      ]
+    },
+    {
+      "id": "bong-water-water-bong/Ternary-Bonsai-2-27B-unrotated-Q4_0",
+      "downloads": 243,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-unrotated-Q4_0.gguf"
+      ]
+    },
+    {
+      "id": "mradermacher/bonsai-2b-i1-GGUF",
+      "downloads": 242,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "bonsai-2b.i1-IQ1_M.gguf",
+        "bonsai-2b.i1-IQ1_S.gguf",
+        "bonsai-2b.i1-IQ2_M.gguf",
+        "bonsai-2b.i1-IQ2_S.gguf",
+        "bonsai-2b.i1-IQ2_XS.gguf",
+        "bonsai-2b.i1-IQ2_XXS.gguf",
+        "bonsai-2b.i1-IQ3_M.gguf",
+        "bonsai-2b.i1-IQ3_S.gguf",
+        "bonsai-2b.i1-IQ3_XS.gguf",
+        "bonsai-2b.i1-IQ3_XXS.gguf",
+        "bonsai-2b.i1-IQ4_NL.gguf",
+        "bonsai-2b.i1-IQ4_XS.gguf",
+        "bonsai-2b.i1-Q2_K.gguf",
+        "bonsai-2b.i1-Q2_K_S.gguf",
+        "bonsai-2b.i1-Q3_K_L.gguf",
+        "bonsai-2b.i1-Q3_K_M.gguf",
+        "bonsai-2b.i1-Q3_K_S.gguf",
+        "bonsai-2b.i1-Q4_0.gguf",
+        "bonsai-2b.i1-Q4_1.gguf",
+        "bonsai-2b.i1-Q4_K_M.gguf",
+        "bonsai-2b.i1-Q4_K_S.gguf",
+        "bonsai-2b.i1-Q5_K_M.gguf",
+        "bonsai-2b.i1-Q5_K_S.gguf",
+        "bonsai-2b.i1-Q6_K.gguf"
+      ]
+    },
+    {
+      "id": "darkstarinitiative/AJAN-SIMIT-Ternary-Bonsai-Q2_0-GGUF",
+      "downloads": 241,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "AJAN-SIMIT-Ternary-Bonsai-1.7B-Q2_0.gguf",
+        "AJAN-SIMIT-Ternary-Bonsai-27B-Q2_0.gguf",
+        "AJAN-SIMIT-Ternary-Bonsai-4B-Q2_0.gguf",
+        "AJAN-SIMIT-Ternary-Bonsai-4B-TQ2_0.gguf",
+        "AJAN-SIMIT-Ternary-Bonsai-8B-Q2_0.gguf",
+        "AJAN-SIMIT-Ternary-Bonsai-8B-TQ2_0.gguf"
+      ]
+    },
+    {
+      "id": "zapabobouj/Hikari-Bonsai-27B-Nimble-LoRA-GGUF",
+      "downloads": 240,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Hikari-LoRA-fixed-scale-PQ2_0.gguf"
+      ]
+    },
+    {
+      "id": "ws1433223/Bonsai-2-27B-1bit-CRACK-GGUF",
+      "downloads": 239,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-2-27B-PTQ1_0-CRACK.gguf"
+      ]
+    },
+    {
+      "id": "WaveCut/Bonsai-web-GGUF",
+      "downloads": 238,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "1_7b/Bonsai-1.7B-Q1_0.gguf-00001-of-00001.gguf",
+        "27b/Bonsai-27B-Q1_0.gguf-00001-of-00008.gguf",
+        "27b/Bonsai-27B-Q1_0.gguf-00002-of-00008.gguf",
+        "27b/Bonsai-27B-Q1_0.gguf-00003-of-00008.gguf",
+        "27b/Bonsai-27B-Q1_0.gguf-00004-of-00008.gguf",
+        "27b/Bonsai-27B-Q1_0.gguf-00005-of-00008.gguf",
+        "27b/Bonsai-27B-Q1_0.gguf-00006-of-00008.gguf",
+        "27b/Bonsai-27B-Q1_0.gguf-00007-of-00008.gguf",
+        "27b/Bonsai-27B-Q1_0.gguf-00008-of-00008.gguf",
+        "4b/Bonsai-4B-Q1_0.gguf-00001-of-00002.gguf",
+        "4b/Bonsai-4B-Q1_0.gguf-00002-of-00002.gguf",
+        "8b/Bonsai-8B-Q1_0.gguf-00001-of-00003.gguf",
+        "8b/Bonsai-8B-Q1_0.gguf-00002-of-00003.gguf",
+        "8b/Bonsai-8B-Q1_0.gguf-00003-of-00003.gguf",
+        "dflash/Qwen3.6-27B-DFlash-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "groxaxo/Bonsai-2-27B-PQ2_0-MTP-GGUF",
+      "downloads": 236,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-2-27B-PQ2_0-MTP.gguf"
+      ]
+    },
+    {
+      "id": "IamPradeep/Bonsai-27B-GGUF-Colab-Prebuilt-GPU",
+      "downloads": 235,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-27B-F16.gguf",
+        "Bonsai-27B-Q1_0.gguf",
+        "Bonsai-27B-dspark-Q4_1.gguf",
+        "Bonsai-27B-dspark-bf16.gguf",
+        "Bonsai-27B-mmproj-BF16.gguf",
+        "Bonsai-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "HYDRACODEX/Ternary-Bonsai-2-27B-gguf",
+      "downloads": 233,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-F16.gguf",
+        "Ternary-Bonsai-2-27B-PQ2_0.gguf",
+        "Ternary-Bonsai-2-27B-PTQ1_0.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "nuottroisaoduoc/Bonsai-2-27B-Ternary-CRACK-GGUF",
+      "downloads": 214,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-2-27B-PQ2_0-CRACK.gguf"
+      ]
+    },
+    {
+      "id": "groxaxo/Ternary-Bonsai-2-27B-Abliterated-v2-PQ2_0-MTP-GGUF-3060-bench",
+      "downloads": 208,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-Abliterated-v2-PQ2_0-MTP.gguf"
+      ]
+    },
+    {
+      "id": "LlamaPal/Bonsai-8B-GGUF",
+      "downloads": 206,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-8B.gguf"
+      ]
+    },
+    {
+      "id": "Cheurteen/Ternary-Bonsai-2-27B-Abliterated-PQ2_0-MTP-Q4_0-GGUF",
+      "downloads": 205,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-Abliterated-PQ2_0-MTP-Q4_0.gguf"
+      ]
+    },
+    {
+      "id": "vinpix/Bonsai-8B-llama.cpp",
+      "downloads": 204,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-8B-Q2_KT.gguf",
+        "Bonsai-8B-TQ2_0.gguf"
+      ]
+    },
+    {
+      "id": "ilkhom02011994/Bonsai-27B-gguf",
+      "downloads": 204,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-27B-F16.gguf",
+        "Bonsai-27B-Q1_0.gguf",
+        "Bonsai-27B-dspark-Q4_1.gguf",
+        "Bonsai-27B-dspark-bf16.gguf",
+        "Bonsai-27B-mmproj-BF16.gguf",
+        "Bonsai-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "mradermacher/claudius-bonsai-8b-GGUF",
+      "downloads": 199,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "claudius-bonsai-8b.IQ4_XS.gguf",
+        "claudius-bonsai-8b.Q2_K.gguf",
+        "claudius-bonsai-8b.Q3_K_L.gguf",
+        "claudius-bonsai-8b.Q3_K_M.gguf",
+        "claudius-bonsai-8b.Q3_K_S.gguf",
+        "claudius-bonsai-8b.Q4_K_M.gguf",
+        "claudius-bonsai-8b.Q4_K_S.gguf",
+        "claudius-bonsai-8b.Q5_K_M.gguf",
+        "claudius-bonsai-8b.Q5_K_S.gguf",
+        "claudius-bonsai-8b.Q6_K.gguf",
+        "claudius-bonsai-8b.Q8_0.gguf",
+        "claudius-bonsai-8b.f16.gguf"
+      ]
+    },
+    {
+      "id": "LanguaMan/Ternary-Bonsai-27B-gguf",
+      "downloads": 199,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-27B-F16.gguf",
+        "Ternary-Bonsai-27B-PQ2_0.gguf",
+        "Ternary-Bonsai-27B-Q2_0.gguf",
+        "Ternary-Bonsai-27B-Q2_g64.gguf",
+        "Ternary-Bonsai-27B-dspark-Q4_1.gguf",
+        "Ternary-Bonsai-27B-dspark-bf16.gguf",
+        "Ternary-Bonsai-27B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "LENGYUE021/Ternary-Bonsai-27B-gguf",
+      "downloads": 198,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-27B-F16.gguf",
+        "Ternary-Bonsai-27B-PQ2_0.gguf",
+        "Ternary-Bonsai-27B-Q2_0.gguf",
+        "Ternary-Bonsai-27B-Q2_g64.gguf",
+        "Ternary-Bonsai-27B-dspark-Q4_1.gguf",
+        "Ternary-Bonsai-27B-dspark-bf16.gguf",
+        "Ternary-Bonsai-27B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "jinreiyu/bonsai-redux2-johnny-lora-v3-q4_k_m-gguf",
+      "downloads": 194,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-REDUX2-Johnny-V3-Q4_K_M.gguf"
+      ]
+    },
+    {
+      "id": "w3ss/Bonsai-27B-gguf",
+      "downloads": 190,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-27B-F16.gguf",
+        "Bonsai-27B-Q1_0.gguf",
+        "Bonsai-27B-dspark-Q4_1.gguf",
+        "Bonsai-27B-dspark-bf16.gguf",
+        "Bonsai-27B-mmproj-BF16.gguf",
+        "Bonsai-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "MSA545/Reinav5-bonsai2-27b",
+      "downloads": 185,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-Q2_0.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "ajh-code/Ternary-Bonsai-27B-Grug-LoRA-GGUF",
+      "downloads": 183,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Grug-LoRA-r64-F16.gguf",
+        "Grug-LoRA-r64-NVFP4.gguf",
+        "Grug-LoRA-r64-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "micrictor/bonsai-shellai",
+      "downloads": 179,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "bonsai-shellai-Q4_K_S-MLP10-PLE_Q2_K-VOCAB_Q2_K.gguf"
+      ]
+    },
+    {
+      "id": "apothic/bonsai-8B-1bit-turboquant",
+      "downloads": 175,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "models/gguf/8B/Bonsai-8B.gguf"
+      ]
+    },
+    {
+      "id": "LanguaMan/Bonsai-27B-gguf",
+      "downloads": 172,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-27B-F16.gguf",
+        "Bonsai-27B-Q1_0.gguf",
+        "Bonsai-27B-dspark-Q4_1.gguf",
+        "Bonsai-27B-dspark-bf16.gguf",
+        "Bonsai-27B-mmproj-BF16.gguf",
+        "Bonsai-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "t-kawata/Bonsai-27B-gguf",
+      "downloads": 171,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-27B-F16.gguf",
+        "Bonsai-27B-Q1_0.gguf",
+        "Bonsai-27B-dspark-Q4_1.gguf",
+        "Bonsai-27B-dspark-bf16.gguf",
+        "Bonsai-27B-mmproj-BF16.gguf",
+        "Bonsai-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "Acelogicdev/Ternary-Bonsai-27B-gguf",
+      "downloads": 171,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-27B-F16.gguf",
+        "Ternary-Bonsai-27B-PQ2_0.gguf",
+        "Ternary-Bonsai-27B-Q2_0.gguf",
+        "Ternary-Bonsai-27B-Q2_g64.gguf",
+        "Ternary-Bonsai-27B-dspark-Q4_1.gguf",
+        "Ternary-Bonsai-27B-dspark-bf16.gguf",
+        "Ternary-Bonsai-27B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "gyr0zepp/Ternary-Bonsai-2-9B-Ablation-LoRA-GGUF",
+      "downloads": 168,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-9B-ablation-lora.gguf"
+      ]
+    },
+    {
+      "id": "Minarut/Ternary-Bonsai-8B-GGUF-llamacpp-compatible",
+      "downloads": 165,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-8B-Q4_0-lossless.gguf",
+        "Ternary-Bonsai-8B-TQ2_0-Q6out.gguf",
+        "Ternary-Bonsai-8B-TQ2_0.gguf"
+      ]
+    },
+    {
+      "id": "Dm7997/Ternary-Bonsai-27B-gguf",
+      "downloads": 160,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-27B-F16.gguf",
+        "Ternary-Bonsai-27B-PQ2_0.gguf",
+        "Ternary-Bonsai-27B-Q2_0.gguf",
+        "Ternary-Bonsai-27B-Q2_g64.gguf",
+        "Ternary-Bonsai-27B-dspark-Q4_1.gguf",
+        "Ternary-Bonsai-27B-dspark-bf16.gguf",
+        "Ternary-Bonsai-27B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "fjfhdj/Bonsai-27B-gguf",
+      "downloads": 159,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-27B-F16.gguf",
+        "Bonsai-27B-Q1_0.gguf",
+        "Bonsai-27B-dspark-Q4_1.gguf",
+        "Bonsai-27B-dspark-bf16.gguf",
+        "Bonsai-27B-mmproj-BF16.gguf",
+        "Bonsai-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "lilyanatia/Bonsai-8B-requantized",
+      "downloads": 156,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-8B-IQ1_S.gguf",
+        "Bonsai-8B-Q2_K.gguf",
+        "imatrix.gguf"
+      ]
+    },
+    {
+      "id": "NoxNotreve/Bonsai-27B-gguf",
+      "downloads": 156,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-27B-F16.gguf",
+        "Bonsai-27B-Q1_0.gguf",
+        "Bonsai-27B-dspark-Q4_1.gguf",
+        "Bonsai-27B-dspark-bf16.gguf",
+        "Bonsai-27B-mmproj-BF16.gguf",
+        "Bonsai-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "IamPradeep/Ternary-Bonsai-2-4B-GGUF-Colab-Prebuilt-GPU",
+      "downloads": 156,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-4B-DFlash2-BF16.gguf",
+        "Ternary-Bonsai-2-4B-PQ2_0-MTP-Q8_0.gguf",
+        "Ternary-Bonsai-2-4B-PQ2_0.gguf",
+        "Ternary-Bonsai-2-4B-PTQ1_0.gguf",
+        "Ternary-Bonsai-2-4B-Q2_0.gguf",
+        "Ternary-Bonsai-2-4B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-2-4B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "jinreiyu/Bonsai-REDUX2-GGUF-Q4_K_M-Johnny-LORA-V4-LeanFix-gguf",
+      "downloads": 152,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-REDUX2-Johnny-V3-Q4_K_M.gguf",
+        "Bonsai-REDUX2-Johnny-V4-Lean.gguf"
+      ]
+    },
+    {
+      "id": "Secondchancee/Bonsai-27B-gguf",
+      "downloads": 152,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-27B-F16.gguf",
+        "Bonsai-27B-Q1_0.gguf",
+        "Bonsai-27B-dspark-Q4_1.gguf",
+        "Bonsai-27B-dspark-bf16.gguf",
+        "Bonsai-27B-mmproj-BF16.gguf",
+        "Bonsai-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "lilyanatia/Bonsai-4B-requantized",
+      "downloads": 150,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-4B-IQ1_S.gguf",
+        "Bonsai-4B-Q2_K.gguf",
+        "imatrix.gguf"
+      ]
+    },
+    {
+      "id": "Kuau/bonsai-image-ternary-4B-FLUX2-klein-GGUF",
+      "downloads": 146,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "bonsai-flux2-klein-ternary-q2_k.gguf"
+      ]
+    },
+    {
+      "id": "davetha/Ternary-Bonsai-2-27B-Abliterated-PQ2_0-GGUF",
+      "downloads": 146,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-Abliterated-PQ2_0.gguf"
+      ]
+    },
+    {
+      "id": "MrNAM205/Bonsai-1.7B-gguf",
+      "downloads": 144,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-1.7B.gguf"
+      ]
+    },
+    {
+      "id": "Zlib2/Bonsai-8B-1bit-GGUF-colab-prebuilt-cpu",
+      "downloads": 143,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-8B.gguf"
+      ]
+    },
+    {
+      "id": "Hagwell/Ternary-Bonsai-27B-gguf",
+      "downloads": 142,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-27B-F16.gguf",
+        "Ternary-Bonsai-27B-PQ2_0.gguf",
+        "Ternary-Bonsai-27B-Q2_0.gguf",
+        "Ternary-Bonsai-27B-Q2_g64.gguf",
+        "Ternary-Bonsai-27B-dspark-Q4_1.gguf",
+        "Ternary-Bonsai-27B-dspark-bf16.gguf",
+        "Ternary-Bonsai-27B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "jinreiyu/cloned-Ternary-Bonsai-27B-gguf",
+      "downloads": 137,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-27B-F16.gguf",
+        "Ternary-Bonsai-27B-PQ2_0.gguf",
+        "Ternary-Bonsai-27B-Q2_0.gguf",
+        "Ternary-Bonsai-27B-Q2_g64.gguf",
+        "Ternary-Bonsai-27B-dspark-Q4_1.gguf",
+        "Ternary-Bonsai-27B-dspark-bf16.gguf",
+        "Ternary-Bonsai-27B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "validi2007/Ternary-Bonsai-2-27B-gguf",
+      "downloads": 137,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-F16.gguf",
+        "Ternary-Bonsai-2-27B-PQ2_0.gguf",
+        "Ternary-Bonsai-2-27B-PTQ1_0.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "TAKADOX/Bonsai-2-27B-Ternary-CRACK-GGUF",
+      "downloads": 137,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-2-27B-PQ2_0-CRACK.gguf"
+      ]
+    },
+    {
+      "id": "mradermacher/Bonsai-8B-unpacked-i1-GGUF",
+      "downloads": 136,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-8B-unpacked.i1-Q1_0.gguf",
+        "Bonsai-8B-unpacked.imatrix.gguf"
+      ]
+    },
+    {
+      "id": "brindusa/Ternary-Bonsai-27B-heretic-ja-GGUF",
+      "downloads": 136,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-27B-heretic-ja-Q2_0.gguf",
+        "Ternary-Bonsai-27B-heretic-ja-Q2_g64.gguf",
+        "Ternary-Bonsai-27B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "aboufa/Bonsai-2-Clicky",
+      "downloads": 135,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-2-9B-planpoint-v1-u1500-Q2_0.gguf"
+      ]
+    },
+    {
+      "id": "SwinliQ-AIn/Bonsai-27B-gguf",
+      "downloads": 134,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-27B-F16.gguf",
+        "Bonsai-27B-Q1_0.gguf",
+        "Bonsai-27B-dspark-Q4_1.gguf",
+        "Bonsai-27B-dspark-bf16.gguf",
+        "Bonsai-27B-mmproj-BF16.gguf",
+        "Bonsai-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "lilyanatia/Bonsai-1.7B-requantized",
+      "downloads": 130,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-1.7B-IQ1_S.gguf",
+        "Bonsai-1.7B-Q2_K.gguf",
+        "imatrix.gguf"
+      ]
+    },
+    {
+      "id": "com-kotobalabs/Ternary-Bonsai-2-27B-Refusal-Steering-GGUF",
+      "downloads": 129,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "refusal-direction.gguf"
+      ]
+    },
+    {
+      "id": "biali/bonsai-image-ternary-4B-FLUX2-klein-GGUF",
+      "downloads": 128,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "bonsai-flux2-klein-ternary-q2_k.gguf"
+      ]
+    },
+    {
+      "id": "TechnoBaptist/Ternary-Bonsai-2-27B-gguf",
+      "downloads": 128,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-F16.gguf",
+        "Ternary-Bonsai-2-27B-PQ2_0.gguf",
+        "Ternary-Bonsai-2-27B-PTQ1_0.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "Hagwell/Ternary-Bonsai-2-27B-gguf",
+      "downloads": 126,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-F16.gguf",
+        "Ternary-Bonsai-2-27B-PQ2_0.gguf",
+        "Ternary-Bonsai-2-27B-PTQ1_0.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "trychoosing/Bonsai-27B-gguf",
+      "downloads": 126,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-27B-Q1_0.gguf",
+        "Bonsai-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "DavidBPunkt/Bonsai-4B-gguf",
+      "downloads": 125,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-4B.gguf"
+      ]
+    },
+    {
+      "id": "bielquants/Ternary-Bonsai-2-27B-gguf",
+      "downloads": 125,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-F16.gguf",
+        "Ternary-Bonsai-2-27B-PQ2_0.gguf",
+        "Ternary-Bonsai-2-27B-PTQ1_0.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "jinreiyu/Bonsai-REDUX2-GGUF-BLANKPRIMER-REDUX6-HighLowLITE-gguf",
+      "downloads": 123,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-REDUX2-BLANKPRIMER-REDUX6-HighLowLITE.gguf",
+        "Bonsai-REDUX2-BLANKPRIMER-V5-Lean.gguf",
+        "Bonsai-REDUX2-Johnny-V3-Q4_K_M.gguf",
+        "Bonsai-REDUX2-Johnny-V4-Lean.gguf"
+      ]
+    },
+    {
+      "id": "ajh-code/Jev-Bonsai-Compass",
+      "downloads": 123,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "models/Ternary-Bonsai-2-27B-PQ2_0.gguf"
+      ]
+    },
+    {
+      "id": "Torun00/Bonsai-8B-gguf",
+      "downloads": 121,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-8B.gguf"
+      ]
+    },
+    {
+      "id": "sliderforthewin/mcpzim-bonsai-27b-q1-lora",
+      "downloads": 120,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-27B-Q1-MCPZim-LoRA-step64.gguf"
+      ]
+    },
+    {
+      "id": "mradermacher/Bonsai-1.7B-unpacked-GGUF",
+      "downloads": 118,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-1.7B-unpacked.Q1_0.gguf"
+      ]
+    },
+    {
+      "id": "jinreiyu/cloned-Bonsai-27B-gguf",
+      "downloads": 118,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-27B-F16.gguf",
+        "Bonsai-27B-Q1_0.gguf",
+        "Bonsai-27B-dspark-Q4_1.gguf",
+        "Bonsai-27B-dspark-bf16.gguf",
+        "Bonsai-27B-mmproj-BF16.gguf",
+        "Bonsai-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "Atonelia/bonsai-2-Sydney",
+      "downloads": 118,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "bonsai-2-Sydney-LoRA-F16-1029.gguf",
+        "bonsai-2-Sydney-LoRA-F16-1030.gguf",
+        "bonsai-2-Sydney-LoRA-F16.gguf"
+      ]
+    },
+    {
+      "id": "Hagwell/Bonsai-27B-gguf",
+      "downloads": 116,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-27B-F16.gguf",
+        "Bonsai-27B-Q1_0.gguf",
+        "Bonsai-27B-dspark-Q4_1.gguf",
+        "Bonsai-27B-dspark-bf16.gguf",
+        "Bonsai-27B-mmproj-BF16.gguf",
+        "Bonsai-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "mradermacher/Bonsai-4B-unpacked-GGUF",
+      "downloads": 114,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-4B-unpacked.Q1_0.gguf"
+      ]
+    },
+    {
+      "id": "gragonses/Ternary-Bonsai-2.5-27B-OpenCode-LoRA-v4b7",
+      "downloads": 113,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "bonsai25-opencode-v4b7-sft-ep1-r8-f16.gguf"
+      ]
+    },
+    {
+      "id": "Aisaieve/Ternary-Bonsai-2-24B-Uncensored-LoRA-Pruned",
+      "downloads": 108,
+      "uncensored": true,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-24B-Uncensored-LoRA.gguf"
+      ]
+    },
+    {
+      "id": "Kuau/Ternary-Bonsai-8B-gguf",
+      "downloads": 107,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-8B-F16.gguf",
+        "Ternary-Bonsai-8B-PQ2_0.gguf",
+        "Ternary-Bonsai-8B-Q2_0.gguf",
+        "Ternary-Bonsai-8B-Q2_0_g64.gguf"
+      ]
+    },
+    {
+      "id": "AlephFunk/bonsai-8b-prime-env-adapters",
+      "downloads": 105,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "ascii-tree/lora-f16.gguf",
+        "gsm8k/lora-f16.gguf",
+        "ifeval/lora-f16.gguf",
+        "medmcqa/lora-f16.gguf",
+        "pubmedqa/lora-f16.gguf",
+        "reasoning-core/lora-f16.gguf",
+        "reverse-text/lora-f16.gguf"
+      ]
+    },
+    {
+      "id": "mradermacher/Bonsai-4B-unpacked-i1-GGUF",
+      "downloads": 104,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-4B-unpacked.i1-Q1_0.gguf",
+        "Bonsai-4B-unpacked.imatrix.gguf"
+      ]
+    },
+    {
+      "id": "BlackCubeBanditos/Bonsai-1.7B-gguf",
+      "downloads": 104,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-1.7B-Q1_0.gguf",
+        "Bonsai-1.7B.gguf"
+      ]
+    },
+    {
+      "id": "mradermacher/Bonsai-8B-unpacked-GGUF",
+      "downloads": 101,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-8B-unpacked.Q1_0.gguf"
+      ]
+    },
+    {
+      "id": "eugenehp/bonsai-27b-gguf",
+      "downloads": 101,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-27B-Q1_0.gguf"
+      ]
+    },
+    {
+      "id": "devendradhakad/autodroid-prism-ml-Ternary-Bonsai-27B-gguf",
+      "downloads": 101,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-27B-Q2_g64.gguf",
+        "Ternary-Bonsai-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "Nonyabizneza/Ternary-Bonsai-2-27B-gguf",
+      "downloads": 98,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-F16.gguf",
+        "Ternary-Bonsai-2-27B-PQ2_0.gguf",
+        "Ternary-Bonsai-2-27B-PTQ1_0.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "ewchampion/Ternary-Bonsai-4B-TQ2_0-GGUF",
+      "downloads": 97,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-4B-TQ2_0.gguf"
+      ]
+    },
+    {
+      "id": "bakrianto/Bonsai-8B-gguf",
+      "downloads": 96,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-8B-Q1_0.gguf",
+        "Bonsai-8B.gguf"
+      ]
+    },
+    {
+      "id": "tokenbrew/Bonsai-27B-Brew-GGUF",
+      "downloads": 95,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-27B-Q4_K_M.gguf",
+        "Bonsai-27B-Q6_K.gguf",
+        "Bonsai-27B-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "ewchampion/Ternary-Bonsai-1.7B-TQ2_0-GGUF",
+      "downloads": 94,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-1.7B-TQ2_0.gguf"
+      ]
+    },
+    {
+      "id": "zotowata/bonsai2-dflash2-fastfork",
+      "downloads": 93,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "draft/Bonsai-2-27B-DFlash2-Q4_K.gguf"
+      ]
+    },
+    {
+      "id": "Anonyme843/Ternary_Bonsai_1.7b_Multi-GGUF",
+      "downloads": 92,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "ternary-bonsai-1.7b-q2_k.gguf",
+        "ternary-bonsai-1.7b-q3_k_m.gguf",
+        "ternary-bonsai-1.7b-q4_k_m.gguf",
+        "ternary-bonsai-1.7b-q5_k_m.gguf"
+      ]
+    },
+    {
+      "id": "HybridRMD/Bonsai-2-27B-HybridRMD-Satellite-Ternary",
+      "downloads": 92,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-Heretic-Satellite-PQ2_0.gguf",
+        "Ternary-Bonsai-2-27B-Heretic-Satellite-PTQ1_0.gguf"
+      ]
+    },
+    {
+      "id": "gyr0zepp/Ternary-Bonsai-2-27B-Ablation-LoRA-GGUF",
+      "downloads": 91,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-ablation-rank1-lora.gguf"
+      ]
+    },
+    {
+      "id": "devendradhakad/autodroid-prism-ml-Bonsai-27B-gguf",
+      "downloads": 88,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-27B-Q1_0.gguf",
+        "Bonsai-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "kantundpeterpan/Ternary-Bonsai-2-27B-gguf",
+      "downloads": 85,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-PQ2_0.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-BF16.gguf"
+      ]
+    },
+    {
+      "id": "mayomacam/Bonsai-8B-gguf",
+      "downloads": 84,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-8B.gguf"
+      ]
+    },
+    {
+      "id": "Aurous37/Hermes-Bonsai-Self-Improving-Agent-Loop",
+      "downloads": 80,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "bonsai-8b-stage2-post-curriculum-q8.gguf"
+      ]
+    },
+    {
+      "id": "HybridRMD/Ternary-Bonsai-2-27B-Heretic",
+      "downloads": 77,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-Heretic-Q4_K_M.gguf",
+        "Ternary-Bonsai-2-27B-Heretic-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "mradermacher/Bonsai-1.7B-unpacked-i1-GGUF",
+      "downloads": 76,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-1.7B-unpacked.i1-Q1_0.gguf",
+        "Bonsai-1.7B-unpacked.imatrix.gguf"
+      ]
+    },
+    {
+      "id": "leeaandrob/ternary-bonsai-27b-gguf",
+      "downloads": 76,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-27B-PQ2_0.gguf",
+        "Ternary-Bonsai-27B-Q2_0.gguf",
+        "Ternary-Bonsai-27B-Q2_g64.gguf",
+        "Ternary-Bonsai-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "Hagwell/Bonsai-4B-gguf",
+      "downloads": 75,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-4B-Q1_0.gguf",
+        "Bonsai-4B.gguf"
+      ]
+    },
+    {
+      "id": "LlamaPal/Ternary-Bonsai-2-4B-mmproj-Q8_0-GGUF",
+      "downloads": 75,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-4B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "jinreiyu/clone-Bonsai-8B-gguf",
+      "downloads": 73,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-8B-Q1_0.gguf",
+        "Bonsai-8B.gguf"
+      ]
+    },
+    {
+      "id": "Hagwell/Ternary-Bonsai-4B-gguf",
+      "downloads": 70,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-4B-F16.gguf",
+        "Ternary-Bonsai-4B-PQ2_0.gguf",
+        "Ternary-Bonsai-4B-Q2_0.gguf",
+        "Ternary-Bonsai-4B-Q2_0_g64.gguf"
+      ]
+    },
+    {
+      "id": "ChezRD/ternary-bonsai-2-27b-decision-lora",
+      "downloads": 68,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "alt/clef_plumb_vegaffn.gguf",
+        "alt/m27_clef_plumb_at_half.gguf",
+        "alt/vega_clef_plumb_at_half.gguf",
+        "vega_clef_plumb.gguf"
+      ]
+    },
+    {
+      "id": "burnboomm/Bonsai-27B-56blk-trim98k",
+      "downloads": 66,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-Shohin-27B-Q1_0.gguf"
+      ]
+    },
+    {
+      "id": "Secondchancee/Ternary-Bonsai-2-27B-Steered",
+      "downloads": 65,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-PQ2_0.gguf",
+        "refusal_vector_27b.gguf"
+      ]
+    },
+    {
+      "id": "IamPradeep/Ternary-Bonsai-8B-GGUF-Colab-Prebuilt-GPU",
+      "downloads": 64,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-8B-Q2_0.gguf"
+      ]
+    },
+    {
+      "id": "ewchampion/Ternary-Bonsai-8B-TQ2_0-GGUF",
+      "downloads": 61,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-8B-TQ2_0.gguf"
+      ]
+    },
+    {
+      "id": "TracNetwork/mayhem-catalog-prism-ml-Ternary-Bonsai-27B-GGUF",
+      "downloads": 61,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-27B-Q2_0.gguf",
+        "Ternary-Bonsai-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "Hagwell/Bonsai-1.7B-gguf",
+      "downloads": 61,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-1.7B-Q1_0.gguf",
+        "Bonsai-1.7B.gguf"
+      ]
+    },
+    {
+      "id": "Hagwell/Ternary-Bonsai-8B-gguf",
+      "downloads": 59,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-8B-F16.gguf",
+        "Ternary-Bonsai-8B-PQ2_0.gguf",
+        "Ternary-Bonsai-8B-Q2_0.gguf",
+        "Ternary-Bonsai-8B-Q2_0_g64.gguf"
+      ]
+    },
+    {
+      "id": "Sudi8dw/Ternary-Bonsai-2-27B-gguf",
+      "downloads": 59,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-F16.gguf",
+        "Ternary-Bonsai-2-27B-PQ2_0.gguf",
+        "Ternary-Bonsai-2-27B-PTQ1_0.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "biali/bonsai-image-binary-4B-GGUF",
+      "downloads": 58,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "bonsai_image_4b-mod_q8_0-q1_0.gguf",
+        "bonsai_image_4b-q1_0.gguf"
+      ]
+    },
+    {
+      "id": "lilyanatia/Ternary-Bonsai-4B-GGUF",
+      "downloads": 57,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-4B-Q2_K.gguf"
+      ]
+    },
+    {
+      "id": "Gorilla4X/Bonsai-8B-Ternary-RDNA4",
+      "downloads": 57,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-8B-F16.gguf",
+        "Ternary-Bonsai-8B-F8E4M3.gguf",
+        "Ternary-Bonsai-8B-Q2_0.gguf"
+      ]
+    },
+    {
+      "id": "sinatras/ternary-bonsai-1.7b-split",
+      "downloads": 56,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Q2_K/Ternary-Bonsai-1.7B-Q2_K.gguf",
+        "Q3_K_M/Ternary-Bonsai-1.7B-Q3_K_M.gguf",
+        "Q4_K_M/Ternary-Bonsai-1.7B-Q4_K_M.gguf"
+      ]
+    },
+    {
+      "id": "taronaeo/Bonsai-8B-BE-GGUF",
+      "downloads": 56,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-8B-BE.Q1_0.gguf"
+      ]
+    },
+    {
+      "id": "NoxNotreve/Bonsai-8B-gguf",
+      "downloads": 54,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-8B-Q1_0.gguf",
+        "Bonsai-8B.gguf"
+      ]
+    },
+    {
+      "id": "npario/Ternary-Bonsai-2-27B-gguf",
+      "downloads": 54,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-F16.gguf",
+        "Ternary-Bonsai-2-27B-PQ2_0.gguf",
+        "Ternary-Bonsai-2-27B-PTQ1_0.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "solujas/Bonsai-4B-unpacked-Opus-4.6-Reasoning-Q4_K_M",
+      "downloads": 53,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-4B-unpacked-Opus-4.6-Reasoning-Q4_K_M.gguf"
+      ]
+    },
+    {
+      "id": "Hagwell/bonsai-image-binary-4B-GGUF",
+      "downloads": 53,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "bonsai_image_4b-mod_q8_0-q1_0.gguf",
+        "bonsai_image_4b-q1_0.gguf"
+      ]
+    },
+    {
+      "id": "PYTHAI/Ternary-Bonsai-8B-gguf-fork",
+      "downloads": 52,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-8B-Q2_0_g64.gguf"
+      ]
+    },
+    {
+      "id": "sinatras/bonsai-1.7b-split",
+      "downloads": 49,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Q2_K/Bonsai-1.7B-Q2_K.gguf",
+        "Q3_K_M/Bonsai-1.7B-Q3_K_M.gguf",
+        "Q4_K_M/Bonsai-1.7B-Q4_K_M.gguf"
+      ]
+    },
+    {
+      "id": "leok7v/bonsai-1.7b",
+      "downloads": 48,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "bonsai-1.7b.tq2_0.gguf"
+      ]
+    },
+    {
+      "id": "sheovsn/Ternary-Bonsai-2-27B-gguf",
+      "downloads": 47,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-F16.gguf",
+        "Ternary-Bonsai-2-27B-PQ2_0.gguf",
+        "Ternary-Bonsai-2-27B-PTQ1_0.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "trevor000/Ternary-Bonsai-2-27B-RTX4070",
+      "downloads": 46,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-PQ2_0-MTP-Q4_K_M.gguf"
+      ]
+    },
+    {
+      "id": "Maximilian228/Geode-Ternary-Bonsai-2-9B",
+      "downloads": 46,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "T2/refusal/refusal.gguf"
+      ]
+    },
+    {
+      "id": "superkaiii/Ternary-Bonsai-4B-GGUF",
+      "downloads": 45,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-4B-TQ1_0.gguf",
+        "Ternary-Bonsai-4B-TQ2_0.gguf"
+      ]
+    },
+    {
+      "id": "MiaoMint/Ternary-Bonsai-4B-gguf",
+      "downloads": 42,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-4B-F16.gguf",
+        "Ternary-Bonsai-4B-Q2_0.gguf"
+      ]
+    },
+    {
+      "id": "NoxNotreve/Bonsai-4B-gguf",
+      "downloads": 39,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-4B-Q1_0.gguf",
+        "Bonsai-4B.gguf"
+      ]
+    },
+    {
+      "id": "sinatras/bonsai-8b-split",
+      "downloads": 38,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Q2_K/Bonsai-8B-Q2_K-00001-of-00002.gguf",
+        "Q2_K/Bonsai-8B-Q2_K-00002-of-00002.gguf",
+        "Q3_K_M/Bonsai-8B-Q3_K_M-00001-of-00003.gguf",
+        "Q3_K_M/Bonsai-8B-Q3_K_M-00002-of-00003.gguf",
+        "Q3_K_M/Bonsai-8B-Q3_K_M-00003-of-00003.gguf",
+        "Q4_K_M/Bonsai-8B-Q4_K_M-00001-of-00003.gguf",
+        "Q4_K_M/Bonsai-8B-Q4_K_M-00002-of-00003.gguf",
+        "Q4_K_M/Bonsai-8B-Q4_K_M-00003-of-00003.gguf"
+      ]
+    },
+    {
+      "id": "sinatras/ternary-bonsai-4b-split",
+      "downloads": 38,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Q2_K/Ternary-Bonsai-4B-Q2_K.gguf",
+        "Q3_K_M/Ternary-Bonsai-4B-Q3_K_M-00001-of-00002.gguf",
+        "Q3_K_M/Ternary-Bonsai-4B-Q3_K_M-00002-of-00002.gguf",
+        "Q4_K_M/Ternary-Bonsai-4B-Q4_K_M-00001-of-00002.gguf",
+        "Q4_K_M/Ternary-Bonsai-4B-Q4_K_M-00002-of-00002.gguf"
+      ]
+    },
+    {
+      "id": "Hagwell/Ternary-Bonsai-1.7B-gguf",
+      "downloads": 38,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-1.7B-F16.gguf",
+        "Ternary-Bonsai-1.7B-PQ2_0.gguf",
+        "Ternary-Bonsai-1.7B-Q2_0.gguf",
+        "Ternary-Bonsai-1.7B-Q2_0_g64.gguf"
+      ]
+    },
+    {
+      "id": "LW657/Bonsai-8B-gguf",
+      "downloads": 38,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-8B-Q1_0.gguf",
+        "Bonsai-8B.gguf"
+      ]
+    },
+    {
+      "id": "Hagwell/Bonsai-8B-gguf",
+      "downloads": 37,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-8B-Q1_0.gguf",
+        "Bonsai-8B.gguf"
+      ]
+    },
+    {
+      "id": "leeaandrob/ternary-bonsai-1.7b-gguf",
+      "downloads": 37,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-1.7B-Q2_0.gguf",
+        "Ternary-Bonsai-1.7B-Q2_0_g64.gguf"
+      ]
+    },
+    {
+      "id": "lilyanatia/Ternary-Bonsai-8B-GGUF",
+      "downloads": 35,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-8B-Q2_K.gguf"
+      ]
+    },
+    {
+      "id": "Zlib2/bonsai-8b-colab-prebuilt",
+      "downloads": 34,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-8B.gguf"
+      ]
+    },
+    {
+      "id": "burnboomm/Bonsai-shonin-27b",
+      "downloads": 34,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-27B-52blk-distilled-Q1_0.gguf"
+      ]
+    },
+    {
+      "id": "cuio/Bonsai-1.7B-requantized",
+      "downloads": 32,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-1.7B-IQ1_S.gguf",
+        "Bonsai-1.7B-Q2_K.gguf",
+        "imatrix.gguf"
+      ]
+    },
+    {
+      "id": "trychoosing/Ternary-Bonsai-2-27B-gguf",
+      "downloads": 31,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-27B-PQ2_0.gguf",
+        "Ternary-Bonsai-2-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "jinreiyu/clone-Ternary-Bonsai-8B-gguf",
+      "downloads": 30,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-8B-F16.gguf",
+        "Ternary-Bonsai-8B-Q2_0.gguf"
+      ]
+    },
+    {
+      "id": "PYTHAI/Bonsai-8B-gguf-fork",
+      "downloads": 30,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Bonsai-8B-Q1_0.gguf"
+      ]
+    },
+    {
+      "id": "gyr0zepp/Ternary-Bonsai-2.5-27B-Ablation-LoRA-GGUF",
+      "downloads": 30,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2.5-27B-ablation-lora.gguf"
+      ]
+    },
+    {
+      "id": "ChezRD/ternary-bonsai-8b-decision-lora",
+      "downloads": 29,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "alt/R3.gguf",
+        "m8_inv_b04.gguf"
+      ]
+    },
+    {
+      "id": "Zlib2/Ternary-Bonsai-8B-GGUF-Colab-Prebuilt-GPU",
+      "downloads": 28,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-8B-Q2_0.gguf"
+      ]
+    },
+    {
+      "id": "HOLOGRAMTECH/q-bonsai-27b",
+      "downloads": 27,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "tokenizer.gguf"
+      ]
+    },
+    {
+      "id": "lilyanatia/Ternary-Bonsai-1.7B-GGUF",
+      "downloads": 25,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-1.7B-Q2_K.gguf"
+      ]
+    },
+    {
+      "id": "MiaoMint/Ternary-Bonsai-1.7B-gguf",
+      "downloads": 24,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-1.7B-F16.gguf",
+        "Ternary-Bonsai-1.7B-Q2_0.gguf"
+      ]
+    },
+    {
+      "id": "ChezRD/ternary-bonsai-1.7b-decision-lora",
+      "downloads": 24,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "m17_tiny25_single.gguf"
+      ]
+    },
+    {
+      "id": "ChezRD/ternary-bonsai-4b-decision-lora",
+      "downloads": 24,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "B10.gguf",
+        "alt/m4b_all3_align.gguf"
+      ]
+    },
+    {
+      "id": "AlephFunk/bitagent-bonsai8b-dagv2-lora-v3",
+      "downloads": 23,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "bitagent-bonsai8b-dagv2-lora-v3-f16.gguf"
+      ]
+    },
+    {
+      "id": "zaydmulani/Ternary-Bonsai-1.7B-TQ2_0_G128",
+      "downloads": 23,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-1.7B-TQ2_0_G128.gguf"
+      ]
+    },
+    {
+      "id": "leeaandrob/ternary-bonsai-8b-gguf",
+      "downloads": 22,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-8B-Q2_0.gguf",
+        "Ternary-Bonsai-8B-Q2_0_g64.gguf"
+      ]
+    },
+    {
+      "id": "gomama0/Ternary-Bonsai-8B-Code-SFT-F16-GGUF",
+      "downloads": 20,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-8B-Code-SFT-f16.gguf"
+      ]
+    },
+    {
+      "id": "SKPW2/bonsai2-kit",
+      "downloads": 18,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "models/Ternary-Bonsai-2-27B-PQ2_0.gguf",
+        "models/Ternary-Bonsai-2-27B-PTQ1_0.gguf"
+      ]
+    },
+    {
+      "id": "HOLOGRAMTECH/q-bonsai-8b",
+      "downloads": 17,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "tokenizer.gguf"
+      ]
+    },
+    {
+      "id": "sinatras/ternary-bonsai-8b-split",
+      "downloads": 16,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Q2_K/Ternary-Bonsai-8B-Q2_K-00001-of-00002.gguf",
+        "Q2_K/Ternary-Bonsai-8B-Q2_K-00002-of-00002.gguf",
+        "Q3_K_M/Ternary-Bonsai-8B-Q3_K_M-00001-of-00003.gguf",
+        "Q3_K_M/Ternary-Bonsai-8B-Q3_K_M-00002-of-00003.gguf",
+        "Q3_K_M/Ternary-Bonsai-8B-Q3_K_M-00003-of-00003.gguf",
+        "Q4_K_M/Ternary-Bonsai-8B-Q4_K_M-00001-of-00003.gguf",
+        "Q4_K_M/Ternary-Bonsai-8B-Q4_K_M-00002-of-00003.gguf",
+        "Q4_K_M/Ternary-Bonsai-8B-Q4_K_M-00003-of-00003.gguf"
+      ]
+    },
+    {
+      "id": "keisuke-miyako/Ternary-Bonsai-8B-gguf",
+      "downloads": 16,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-8B-TQ2_0.gguf"
+      ]
+    },
+    {
+      "id": "keisuke-miyako/Ternary-Bonsai-4B-gguf",
+      "downloads": 14,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-4B-TQ2_0.gguf"
+      ]
+    },
+    {
+      "id": "mradermacher/ternary-bonsai-8b-sft-bf16-12-GGUF",
+      "downloads": 14,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "ternary-bonsai-8b-sft-bf16-12.TQ1_0.gguf",
+        "ternary-bonsai-8b-sft-bf16-12.TQ2_0.gguf"
+      ]
+    },
+    {
+      "id": "sinatras/bonsai-4b-split",
+      "downloads": 12,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Q2_K/Bonsai-4B-Q2_K.gguf",
+        "Q3_K_M/Bonsai-4B-Q3_K_M-00001-of-00002.gguf",
+        "Q3_K_M/Bonsai-4B-Q3_K_M-00002-of-00002.gguf",
+        "Q4_K_M/Bonsai-4B-Q4_K_M-00001-of-00002.gguf",
+        "Q4_K_M/Bonsai-4B-Q4_K_M-00002-of-00002.gguf"
+      ]
+    },
+    {
+      "id": "keisuke-miyako/Ternary-Bonsai-1.7B-gguf",
+      "downloads": 12,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-1.7B-TQ2_0.gguf"
+      ]
+    },
+    {
+      "id": "n00nehere/bonsai-worlds-8b-lora",
+      "downloads": 10,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "bonsai-forge-lora-f16.gguf"
+      ]
+    },
+    {
+      "id": "IamPradeep/Ternary-Bonsai-2-2B-GGUF-Colab-Prebuilt-GPU",
+      "downloads": 9,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2-2B-PQ2_0.gguf",
+        "Ternary-Bonsai-2-2B-PTQ1_0.gguf",
+        "Ternary-Bonsai-2-2B-Q2_0.gguf",
+        "Ternary-Bonsai-2-2B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-2-2B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "jax0nhggfce/dreamwork-bonsai-adapters",
+      "downloads": 4,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "dreamwork-bonsai27b-lora-f32.gguf",
+        "dreamwork-bonsai8b-lora-f32.gguf"
+      ]
+    },
+    {
+      "id": "bovi1/Ternary-Bonsai-27B-gguf",
+      "downloads": 0,
+      "uncensored": false,
+      "official": false,
+      "gated": true,
+      "files": [
+        "Ternary-Bonsai-27B-F16.gguf",
+        "Ternary-Bonsai-27B-PQ2_0.gguf",
+        "Ternary-Bonsai-27B-Q2_0.gguf",
+        "Ternary-Bonsai-27B-Q2_g64.gguf",
+        "Ternary-Bonsai-27B-dspark-Q4_1.gguf",
+        "Ternary-Bonsai-27B-dspark-bf16.gguf",
+        "Ternary-Bonsai-27B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-27B-mmproj-Q8_0.gguf"
+      ]
+    },
+    {
+      "id": "jacky-qualgo/kinshield-bonsai-sft-20260917",
+      "downloads": 0,
+      "uncensored": false,
+      "official": false,
+      "gated": true,
+      "files": [
+        "adapter/kinshield-bonsai-17b-lora-f16.gguf",
+        "base/Bonsai-1.7B-Q1_0.gguf"
+      ]
+    },
+    {
+      "id": "jacky-qualgo/kinshield-bonsai-d24-w3200-r08-20260924",
+      "downloads": 0,
+      "uncensored": false,
+      "official": false,
+      "gated": true,
+      "files": [
+        "q1/adapter-f16.gguf",
+        "q1/base-Q1_0.gguf"
+      ]
+    },
+    {
+      "id": "jacky-qualgo/kinshield-bonsai-d26-w3968-r08-20260924",
+      "downloads": 0,
+      "uncensored": false,
+      "official": false,
+      "gated": true,
+      "files": [
+        "q1/adapter-f16.gguf",
+        "q1/base-Q1_0.gguf"
+      ]
+    },
+    {
+      "id": "mradermacher/Methusela-bonsai-8b-GGUF",
+      "downloads": 0,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Methusela-bonsai-8b.IQ4_XS.gguf",
+        "Methusela-bonsai-8b.Q2_K.gguf",
+        "Methusela-bonsai-8b.Q3_K_L.gguf",
+        "Methusela-bonsai-8b.Q3_K_M.gguf",
+        "Methusela-bonsai-8b.Q3_K_S.gguf",
+        "Methusela-bonsai-8b.Q4_K_M.gguf",
+        "Methusela-bonsai-8b.Q4_K_S.gguf",
+        "Methusela-bonsai-8b.Q5_K_M.gguf",
+        "Methusela-bonsai-8b.Q5_K_S.gguf",
+        "Methusela-bonsai-8b.Q6_K.gguf",
+        "Methusela-bonsai-8b.Q8_0.gguf",
+        "Methusela-bonsai-8b.f16.gguf"
+      ]
+    },
+    {
+      "id": "AtomicChat/Ternary-Bonsai-2.5-27B-Loop4-GGUF",
+      "downloads": 0,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2.5-27B-Loop4-PTQ1_0.gguf"
+      ]
+    },
+    {
+      "id": "Saiko016/Ternary-Bonsai-2.5-27B-Cyber",
+      "downloads": 0,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2.5-27B-Cyber-PQ2_0-mtp.gguf",
+        "Ternary-Bonsai-2.5-27B-Cyber-PQ2_0.gguf",
+        "Ternary-Bonsai-2.5-27B-Cyber-PTQ1_0-mtp.gguf",
+        "Ternary-Bonsai-2.5-27B-Cyber-PTQ1_0.gguf",
+        "lora/bonsai25-opencode-v4b7-sft-ep1-r8-f16.gguf"
+      ]
+    },
+    {
+      "id": "Saiko016/Ternary-Bonsai-2.5-27B-Agent",
+      "downloads": 0,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2.5-27B-Agent-PQ2_0-mtp.gguf",
+        "Ternary-Bonsai-2.5-27B-Agent-PQ2_0.gguf",
+        "Ternary-Bonsai-2.5-27B-Agent-PTQ1_0-mtp.gguf",
+        "Ternary-Bonsai-2.5-27B-Agent-PTQ1_0.gguf",
+        "Ternary-Bonsai-2.5-27B-Agent-Q2_0-mtp.gguf",
+        "Ternary-Bonsai-2.5-27B-Agent-Q2_0.gguf",
+        "lora/bonsai25-opencode-v4b7-sft-ep1-r8-f16.gguf"
+      ]
+    },
+    {
+      "id": "odissey/Ternary-Bonsai-2.5-27B-GGUF",
+      "downloads": 0,
+      "uncensored": false,
+      "official": false,
+      "gated": false,
+      "files": [
+        "Ternary-Bonsai-2.5-27B-PQ2_0-mtp.gguf",
+        "Ternary-Bonsai-2.5-27B-PQ2_0.gguf",
+        "Ternary-Bonsai-2.5-27B-PTQ1_0-mtp.gguf",
+        "Ternary-Bonsai-2.5-27B-PTQ1_0.gguf",
+        "Ternary-Bonsai-2.5-27B-Q2_0-mtp.gguf",
+        "Ternary-Bonsai-2.5-27B-Q2_0.gguf",
+        "Ternary-Bonsai-2.5-27B-mmproj-BF16.gguf",
+        "Ternary-Bonsai-2.5-27B-mmproj-Q8_0.gguf"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+* text=auto eol=lf
+*.sh text eol=lf
+bin/llama-workbench text eol=lf
+*.mjs text eol=lf
+*.js text eol=lf
+*.html text eol=lf
+*.css text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf

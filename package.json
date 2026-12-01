@@ -1,0 +1,25 @@
+{
+  "name": "llama-workbench",
+  "private": true,
+  "version": "2.5.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node llama-manager/manager.mjs --workbench",
+    "test": "node --test llama-manager/test/*.test.mjs llama-monitor/test/*.test.mjs test/*.test.mjs",
+    "console": "node llama-manager/manager.mjs --console",
+    "stop-site": "node llama-manager/manager.mjs --stop-site",
+    "build:release": "node scripts/build-release.mjs"
+  },
+  "description": "Local llama.cpp workbench: web UI and terminal, GGUF models, profiles, monitoring and installers.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/vouldvel1/llama-workbench.git"
+  },
+  "homepage": "https://github.com/vouldvel1/llama-workbench",
+  "bugs": {
+    "url": "https://github.com/vouldvel1/llama-workbench/issues"
+  }
+}

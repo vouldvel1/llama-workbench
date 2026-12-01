@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+SCRIPT="$(readlink -f -- "${BASH_SOURCE[0]}")"
+APP_DIR="$(cd -- "$(dirname -- "$SCRIPT")/.." && pwd)"
+case "${1:-}" in
+  web) shift; exec bash "$APP_DIR/llama.sh" --workbench "$@" ;;
+  stop-site) shift; exec bash "$APP_DIR/llama.sh" --stop-site "$@" ;;
+  status) shift; exec bash "$APP_DIR/llama.sh" --status "$@" ;;
+  *) exec bash "$APP_DIR/terminal.sh" "$@" ;;
+esac
