@@ -1,3 +1,4 @@
+import {synchronizeLaunch} from '../llama-manager/launch-config.mjs';
 import {installDependencies} from '../llama-manager/dependencies.mjs';
 import {progressMeter} from '../llama-manager/download-progress.mjs';
 import {checkUpdate,startUpdate,updateState,isUpdating} from '../llama-manager/update.mjs';
@@ -25,7 +26,7 @@ export function validateConfig(input, base) {
   if(cfg.profile==='generation'||cfg.profile==='prefill'){
     if(cfg.backend==='cuda'||cfg.backend==='hip'||cfg.backend==='cpu')throw Error('Профиль RX 5700 XT рассчитан на Vulkan. Выберите универсальный или CPU.');
   }
-  const plan=launchPlan(cfg);cfg.port=plan.port;cfg.connectHost=plan.connectHost;return cfg;
+  const synced=synchronizeLaunch(cfg),plan=launchPlan(synced);synced.port=plan.port;synced.connectHost=plan.connectHost;return synced;
 }
 export function clientConfig(input) {
   const {client='opencode2', model='local-model', context=16384, output=4096, apiKey='local'}=input;

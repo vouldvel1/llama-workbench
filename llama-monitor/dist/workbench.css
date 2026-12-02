@@ -13,3 +13,6 @@ a{color:var(--accent)}.app-logo{color:var(--text)}.primary.danger-button,.primar
 
 .site-control{margin-top:24px}
 #wb-request-dialog{max-width:min(640px,calc(100vw - 32px))}#wb-request-description{line-height:1.75}#wb-request-status{font-size:12px;line-height:1.7;min-height:3em}#wb-request-dialog .form-row{justify-content:flex-end;flex-wrap:wrap;gap:10px}#wb-request-dialog .form-row button{white-space:normal}@media(max-width:620px){#wb-request-dialog .form-row button{width:100%;margin:0}}
+
+/* Keep the floating sidebar and workspace together and centered on wide screens. */
+@media(min-width:1181px){main{margin-left:max(230px,calc((100vw - 1680px)/2 + 212px));margin-right:max(18px,calc((100vw - 1680px)/2));max-width:none}.app-topbar{left:max(18px,calc((100vw - 1680px)/2))}}

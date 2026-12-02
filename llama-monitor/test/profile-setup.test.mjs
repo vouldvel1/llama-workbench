@@ -14,7 +14,7 @@ await writeFile(base.model,'GGUF');
 const hardware=async()=>({gpus:[{name:'AMD Radeon RX 5700 XT'}]});
 
 test('current launch migrates once with exact arguments and a recoverable settings backup',async()=>{
- await saveSettings(base);const before=await settings();const profiles=new Profiles(validateConfig);await profiles.initialise();const once=await profiles.list();assert.equal(once.length,1);assert.equal(once[0].name,'Текущий рабочий запуск');assert.deepEqual(once[0].cfg.launch,base.launch);assert.equal((await settings()).selectedProfileId,once[0].id);assert.deepEqual(await readJson(path.join(DATA,'before-profile-system.json')),before);await profiles.initialise();assert.deepEqual(await profiles.list(),once);
+ await saveSettings(base);const before=await settings();const profiles=new Profiles(validateConfig);await profiles.initialise();const once=await profiles.list();assert.equal(once.length,1);assert.equal(once[0].name,'Текущий рабочий запуск');assert.deepEqual(once[0].cfg.launch,before.launch);assert.equal((await settings()).selectedProfileId,once[0].id);assert.deepEqual(await readJson(path.join(DATA,'before-profile-system.json')),before);await profiles.initialise();assert.deepEqual(await profiles.list(),once);
 });
 test('profiles keep launch fields separate from installation and client paths',()=>{
  const value=profileValues(base);assert.equal(value.opencode,undefined);assert.equal(value.installDir,undefined);assert.equal(value.modelDirs,undefined);value.launch.argsOverride.push('--help');assert.notDeepEqual(value.launch,base.launch);
@@ -29,6 +29,14 @@ test('save, select and undo preserve independent profiles without launching a pr
 });
 test('concurrent profile creation keeps both records and invalid names never persist',async()=>{
  const profiles=new Profiles(validateConfig);const before=(await profiles.list()).length;await Promise.all(['One','Two'].map(name=>profiles.save({name,cfg:base},base)));assert.equal((await profiles.list()).length,before+2);await assert.rejects(profiles.save({name:' ',cfg:base},base));assert.equal((await profiles.list()).length,before+2);
+});
+test('selecting a profile makes settings reflect its launch values',async()=>{
+  const profiles=new Profiles(validateConfig);
+  const p1=await profiles.save({name:'Short',cfg:{...base,context:16384,launch:{...base.launch,argsOverride:base.launch.argsOverride.map(v=>v==='32768'?'16384':v)}}},await settings());
+  const p2=await profiles.save({name:'Long',cfg:{...base,context:32768}},await settings());
+  await profiles.select(p2.id);
+  const s=await settings();assert.equal(s.selectedProfileId,p2.id);assert.equal(s.context,32768);
+  await profiles.select(p1.id);assert.equal((await settings()).context,16384);assert.equal((await settings()).selectedProfileId,p1.id);
 });
 test('hardware recommendations cover NVIDIA, AMD, Intel and CPU and choose Prism for Bonsai',()=>{
  for(const [name,backend]of [['NVIDIA RTX 4090','cuda'],['AMD Radeon RX 5700 XT','vulkan'],['Intel Arc','vulkan']])assert.equal(recommendedInstall({gpus:[{name}]},base).backend,backend);
@@ -49,3 +57,6 @@ test('installation preview pins the selected release and asset without downloadi
  globalThis.fetch=async url=>{requests.push(String(url));assert.match(String(url),/^https:\/\/api.github.com\/repos\/PrismML-Eng\/llama.cpp\/releases\/latest$/);return new Response(JSON.stringify(release));};
  try{const before=await settings();const plan=await setup.prepare({target:'llama',backend:'auto',source:'auto'});assert.equal(plan.version,'test-version');assert.equal(plan.totalBytes,1234);assert.equal(plan.backend,'vulkan');assert.deepEqual(setup.plan(plan.id).release,release);assert.equal(plan.release,undefined);assert.equal(requests.length,1);assert.deepEqual(await settings(),before);setup.plan(plan.id).createdAt=0;assert.throws(()=>setup.plan(plan.id),/устарел/);}finally{globalThis.fetch=originalFetch;}
 });
+
+test('exact commands synchronize profile fields and repair stale row metadata without losing disabled flags',async()=>{const {synchronizeLaunch}=await import('../../llama-manager/launch-config.mjs');const cfg={...base,context:4096,launch:{argsOverride:['-m','other.gguf','--ctx-size=16384','-ngl','99','-ctk','q8_0'],argRows:[{key:'-m',value:'old.gguf',enabled:true},{key:'--metrics',value:'',enabled:false}]}};const normalized=synchronizeLaunch(cfg);assert.equal(normalized.model,'other.gguf');assert.equal(normalized.context,16384);assert.equal(normalized.launch.kvK,'q8_0');assert.equal(normalized.launch.gpuLayers,99);assert.equal(normalized.launch.argRows[0].value,'other.gguf');assert.ok(normalized.launch.argRows.some(r=>r.key==='--metrics'&&!r.enabled));assert.equal(cfg.model,base.model);});
+test('saving the selected profile updates its next launch and keeps portable paths on disk',async()=>{const profiles=new Profiles(validateConfig);const p=await profiles.save({name:'Selected edit',cfg:base,select:true},await settings());const cfg={...p.cfg,threads:6,launch:{...p.cfg.launch,argsOverride:p.cfg.launch.argsOverride.map((v,i,a)=>a[i-1]==='-t'?'6':v)}};await profiles.save({id:p.id,name:p.name,cfg},await settings());assert.equal((await settings()).threads,6);const disk=await readJson(profiles.file);assert.ok(disk.find(x=>x.id===p.id).cfg.model.startsWith('$WORKBENCH_HOME/'));});

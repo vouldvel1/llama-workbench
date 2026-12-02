@@ -18,8 +18,8 @@ export class Profiles {
   if(expectedUpdatedAt&&index>=0&&list[index].updatedAt!==expectedUpdatedAt)throw Error('Профиль уже изменён в другой вкладке. Откройте его заново.');
   const previous=index>=0?list[index]:null;await this.remember(previous);
   const item={id:previous?.id||randomUUID(),name:cleanName,cfg:profileValues(value),createdAt:previous?.createdAt||Date.now(),updatedAt:Math.max(Date.now(),(previous?.updatedAt||0)+1)};
-  if(index>=0)list[index]=item;else list.push(item);await saveJson(this.file,list);
-  if(select){const old=await settings();await saveJson(path.join(this.directory,'settings-backup.json'),old);await saveSettings({...old,downloadDir:value.downloadDir,modelDirs:value.modelDirs,...item.cfg,selectedProfileId:item.id,profileSystemVersion:1});}
+  if(index>=0)list[index]=item;else list.push(item);await saveJson(this.file,portableValue(list,true));
+  if(select||(previous&&(await settings()).selectedProfileId===item.id)){const old=await settings();await saveJson(path.join(this.directory,'settings-backup.json'),old);await saveSettings({...old,downloadDir:value.downloadDir,modelDirs:value.modelDirs,...item.cfg,selectedProfileId:item.id,profileSystemVersion:1});}
   return item;
  });}
  async select(id){return this.serial(async()=>{const item=(await this.list()).find(p=>p.id===id);if(!item)throw Error('Профиль не найден.');const old=await settings(),cfg=this.validate(item.cfg,old);await saveJson(path.join(this.directory,'settings-backup.json'),old);await saveSettings({...cfg,selectedProfileId:id,profileSystemVersion:1});return item;});}

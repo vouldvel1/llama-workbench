@@ -1,3 +1,4 @@
+import {synchronizeLaunch} from './launch-config.mjs';
 import {parallelDownload} from './parallel-download.mjs';
 import { spawn, execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -40,7 +41,7 @@ export async function settings() {
   if(saved?.installDir===path.join(DATA,'installed'))saved.installDir=path.join(APP_HOME,'installed');
   const cfg = { ...await defaultSettings(), ...saved };
   if (!cfg.model) { const files = await models(cfg.modelDirs); cfg.model = files.find(item => /PQ2_0\.gguf$/i.test(item)) || files.find(item => !/mmproj|mtp|draft/i.test(item)) || ''; }
-  return cfg;
+  return synchronizeLaunch(cfg);
 }
 export async function saveSettings(cfg) { await saveJson(path.join(DATA, 'settings.json'), portableValue(cfg,true)); }
 export function contextChoices(maximum) {

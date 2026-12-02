@@ -5,6 +5,7 @@ for(const key of ['light','dark'])document.getElementById('theme-'+key).onclick=
 setTheme(document.documentElement.dataset.theme||'dark');
 document.getElementById('wb-lan-port').textContent=location.port||'80';
 const el=id=>document.getElementById(id), form=el('wb-config-form');
+let loadedConfigSignature=null;
 let siteStopped=false,pendingServerAction=false,interruptResolver=null,interruptSession=0;
 const submittedJobs=new Map();
 let state=null,modelData=null,shown=40,view='monitor',dirty=false,lastJob=null,logPaused=false,logData=null,profileKey='',configLoaded=false;
@@ -26,6 +27,7 @@ function readConfig(){
  return cfg;
 }
 function loadConfig(cfg){
+ loadedConfigSignature=JSON.stringify(cfg);
  const expand=value=>typeof value==='string'?value==='$WORKBENCH_HOME'?state.home:value.startsWith('$WORKBENCH_HOME/')?state.home+'/'+value.slice(16):value:Array.isArray(value)?value.map(expand):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([k,v])=>[k,expand(v)])):value;cfg=expand(cfg);
  editingProfileId=cfg.selectedProfileId||null;loadedProfileVersion=state?.profiles.find(p=>p.id===editingProfileId)?.updatedAt||null;
  const preset=state.presets[cfg.profile]||state.presets.universal;
@@ -60,6 +62,8 @@ function renderArguments(){
 function previewCommand(){try{const c=readConfig(),args=exactArguments?c.launch.argsOverride:canonicalArguments(c);el('wb-command').textContent=JSON.stringify(c.launch.env,null,2)+'\n\n'+[c.server,...args].map(v=>JSON.stringify(String(v))).join(' ');}catch(e){el('wb-command').textContent=e.message;}}
 async function refreshState(){
  state=await api('state');
+ el('wb-instance').textContent='Папка этой копии: '+state.home;
+ if(configLoaded&&!dirty&&loadedConfigSignature!==JSON.stringify(state.cfg))loadConfig(state.cfg);
  const running=state.running,busy=pendingServerAction||state.jobs.some(j=>j.status==='running'&&['start','stop','restart','autotune'].includes(j.kind));
  el('wb-toggle').textContent=running?'Остановить сервер':'Запустить сервер';el('wb-toggle').disabled=busy;
  el('wb-toggle').classList.toggle('danger-button',running);document.querySelector('.server-toolbar').dataset.running=String(running);el('wb-restart').disabled=!running||busy;
@@ -136,13 +140,14 @@ el('wb-arguments-reset').onclick=()=>{exactArguments=false;renderArguments();mar
 el('wb-argument-add').onclick=()=>{argumentRows.push({key:'',value:'',enabled:true});renderArguments();markChanged();el('wb-argument-rows').lastElementChild.querySelector('input[type=text],input:not([type])')?.focus();};
 el('wb-context-choice').onchange=()=>{form.elements.context.hidden=el('wb-context-choice').value!=='custom';if(el('wb-context-choice').value!=='custom'){form.elements.context.value=el('wb-context-choice').value;syncArgumentField('context');markChanged();renderProfileState();}};
 el('wb-config-reload').onclick=()=>loadConfig(state.cfg);
-el('wb-profile').onchange=renderProfileState;
-el('wb-profile-load').onclick=action(async()=>{
- const id=el('wb-profile').value;
- if(id.startsWith('preset:')){const key=id.slice(7);loadConfig({...readConfig(),selectedProfileId:null,profile:key,backend:key==='cpu'?'cpu':key==='generation'||key==='prefill'?'vulkan':form.elements.backend.value,launch:{}});markChanged();message('Шаблон открыт. Настрой параметры и сохрани новый профиль.');}
- else {await api('profile-select',{id});await refreshState();loadConfig(state.cfg);message('Профиль выбран для следующего запуска. Работающий сервер пока не изменён.');}
- renderProfileState();
-});
+async function loadProfileSelection(){
+  const id=el('wb-profile').value;
+  if(id.startsWith('preset:')){const key=id.slice(7);loadConfig({...readConfig(),selectedProfileId:null,profile:key,backend:key==='cpu'?'cpu':key==='generation'||key==='prefill'?'vulkan':form.elements.backend.value,launch:{}});markChanged();message('Шаблон открыт. Настрой параметры и сохрани новый профиль.');}
+  else{await api('profile-select',{id});await refreshState();loadConfig(state.cfg);message('Профиль выбран для следующего запуска. Работающий сервер пока не изменён.');}
+  renderProfileState();
+}
+el('wb-profile').onchange=action(loadProfileSelection);
+el('wb-profile-load').onclick=action(loadProfileSelection);
 el('wb-profile-new').onclick=action(()=>profileDialog('new','',readConfig()));
 el('wb-profile-copy').onclick=action(()=>profileDialog('new',(currentProfile()?.name||'Мой запуск')+' · копия',readConfig()));
 el('wb-profile-rename').onclick=action(async()=>{const p=currentProfile();if(!p)throw Error('Сначала открой свой профиль.');return profileDialog('rename',p.name,p.cfg);});
