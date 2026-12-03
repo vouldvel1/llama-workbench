@@ -60,9 +60,48 @@ fn clipped(text: &str, width: usize) -> String {
     result.push('…');
     result
 }
-fn visible_items(title: &str, rows: u16) -> usize {
+fn framed_header(title: &str, cols: u16, rows: u16) -> Vec<String> {
+    let width = usize::from(cols.saturating_sub(1)).clamp(1, 96);
+    if width < 28 || rows < 12 {
+        return vec![
+            clipped(
+                &format!("LLAMA WORKBENCH v{}", env!("CARGO_PKG_VERSION")),
+                width,
+            ),
+            clipped(title.lines().next().unwrap_or(""), width),
+        ];
+    }
+    let border = "\x1b[38;2;92;108;124m";
+    let inner = width - 4;
+    let row = |value: &str, ink: &str| {
+        let content = clipped(value, inner);
+        let pad = inner - UnicodeWidthStr::width(content.as_str());
+        format!(
+            "{border}│\x1b[0m {ink}{content}\x1b[0m{} {border}│\x1b[0m",
+            " ".repeat(pad)
+        )
+    };
+    let version = format!("v{}", env!("CARGO_PKG_VERSION"));
+    let brand = "LLAMA WORKBENCH";
+    let brand = clipped(brand, inner.saturating_sub(version.len() + 1));
+    let gap = inner.saturating_sub(UnicodeWidthStr::width(brand.as_str()) + version.len());
+    let mut lines = vec![
+        format!("{border}╭{}╮\x1b[0m", "─".repeat(width - 2)),
+        row(
+            &format!("{brand}{}{version}", " ".repeat(gap)),
+            "\x1b[1;38;2;181;200;220m",
+        ),
+        format!("{border}├{}┤\x1b[0m", "─".repeat(width - 2)),
+    ];
+    for line in title.lines() {
+        lines.push(row(line, "\x1b[38;2;210;218;228m"));
+    }
+    lines.push(format!("{border}╰{}╯\x1b[0m", "─".repeat(width - 2)));
+    lines
+}
+fn visible_items(title: &str, cols: u16, rows: u16) -> usize {
     usize::from(rows)
-        .saturating_sub(6 + title.lines().count())
+        .saturating_sub(framed_header(title, cols, rows).len() + 4)
         .max(1)
 }
 fn main_menu_title(state: &Value) -> String {
@@ -82,33 +121,48 @@ fn main_menu_title(state: &Value) -> String {
         .file_name()
         .unwrap_or_default()
         .to_string_lossy();
+    let effective = config::materialize(cfg);
+    let launch = &effective["launch"];
+    let backend = match text(cfg, "backend") {
+        "vulkan" => "Vulkan",
+        "cuda" => "CUDA",
+        "hip" => "ROCm / HIP",
+        "cpu" => "CPU",
+        _ => "выбор сборки",
+    };
+    let profile = if running && state["profileState"]["runningMatches"] == false {
+        "активный запуск"
+    } else {
+        state["profileState"]["selectedName"]
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .unwrap_or("не сохранён")
+    };
+    let gpu = if (cfg["backend"] == "cpu" || cfg["profile"] == "cpu")
+        && !launch["argsOverride"].is_array()
+    {
+        0
+    } else {
+        num(launch, "gpuLayers", 99)
+    };
     format!(
-        "{} · Контекст: {context}\nМодель: {model}",
+        "Сервер: {}    Профиль: {profile}\nМодель: {model}\nКонтекст: {context}    {backend} · порт {}\nGPU-слои: {gpu}    CPU: {} потоков    KV: {} / {}",
         if running {
-            "Сервер запущен"
+            "запущен"
         } else {
-            "Сервер остановлен"
-        }
+            "остановлен"
+        },
+        num(cfg, "port", 8080),
+        num(cfg, "threads", 1),
+        text(launch, "kvK").to_uppercase(),
+        text(launch, "kvV").to_uppercase()
     )
 }
 fn menu_lines(title: &str, items: &[String], selected: usize, cols: u16, rows: u16) -> Vec<String> {
-    let width = usize::from(cols.saturating_sub(1)).max(1);
-    let visible = visible_items(title, rows);
+    let width = usize::from(cols.saturating_sub(1)).clamp(1, 96);
+    let visible = visible_items(title, cols, rows);
     let start = selected.saturating_sub(visible - 1);
-    let mut lines = vec![format!(
-        "\x1b[38;2;181;200;220m{}\x1b[0m",
-        clipped(
-            &format!("LLAMA WORKBENCH v{}", env!("CARGO_PKG_VERSION")),
-            width
-        )
-    )];
-    for line in title.lines() {
-        lines.push(clipped(line, width));
-    }
-    lines.push(format!(
-        "\x1b[38;2;92;108;124m{}\x1b[0m",
-        "─".repeat(width.min(65))
-    ));
+    let mut lines = framed_header(title, cols, rows);
     lines.push(String::new());
     for (i, item) in items.iter().enumerate().skip(start).take(visible) {
         let row = clipped(
@@ -203,11 +257,12 @@ fn menu(title_text: &str, items: &[String]) -> Result<Option<usize>> {
                     KeyCode::Home => selected = 0,
                     KeyCode::End => selected = items.len() - 1,
                     KeyCode::PageUp => {
-                        selected = selected.saturating_sub(visible_items(title_text, size.1))
+                        selected =
+                            selected.saturating_sub(visible_items(title_text, size.0, size.1))
                     }
                     KeyCode::PageDown => {
-                        selected =
-                            (selected + visible_items(title_text, size.1)).min(items.len() - 1)
+                        selected = (selected + visible_items(title_text, size.0, size.1))
+                            .min(items.len() - 1)
                     }
                     KeyCode::Enter => return Ok(Some(selected)),
                     KeyCode::Esc => return Ok(None),
@@ -928,8 +983,8 @@ mod tests {
         assert!(!header.contains("next.gguf"));
         let lines = menu_lines(&header, &["Start".into()], 0, 80, 24);
         assert!(!lines[0].contains("Сервер"));
-        assert!(lines[1].contains("Контекст:"));
-        assert!(lines[2].contains("Модель:"));
+        assert!(lines.iter().any(|line| line.contains("Контекст:")));
+        assert!(lines.iter().any(|line| line.contains("Модель:")));
         state["running"] = json!(false);
         assert!(main_menu_title(&state).contains("32K (32768)"));
         state["cfg"]["context"] = json!(0);

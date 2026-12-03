@@ -837,7 +837,7 @@ checksum = "02b614978e47ce529faee66579f2b2fe19c94aa96d910a6a9a8043b2b02d8175"
 
 [[package]]
 name = "llama-workbench"
-version = "3.0.2"
+version = "3.0.3"
 dependencies = [
  "anyhow",
  "axum",
