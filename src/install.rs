@@ -1036,8 +1036,26 @@ pub async fn updates(app: &App) -> Result<Value> {
         .json()
         .await?;
     Ok(
-        json!({"release":{"current":env!("CARGO_PKG_VERSION"),"latest":release["tag_name"],"available":text(&release,"tag_name").trim_start_matches('v')!=env!("CARGO_PKG_VERSION"),"url":release["html_url"],"publishedAt":release["published_at"]},"operation":config::read(app.data.join("update-state.json")).unwrap_or(Value::Null)}),
+        json!({"release":{"current":env!("CARGO_PKG_VERSION"),"latest":text(&release,"tag_name").trim_start_matches('v'),"available":newer_version(text(&release,"tag_name"),env!("CARGO_PKG_VERSION")),"url":release["html_url"],"notes":release["body"],"publishedAt":release["published_at"]},"operation":config::read(app.data.join("update-state.json")).unwrap_or(Value::Null)}),
     )
+}
+fn newer_version(next: &str, current: &str) -> bool {
+    let parse = |s: &str| -> Option<Vec<u64>> {
+        let parts = s
+            .trim_start_matches('v')
+            .split('.')
+            .map(str::parse)
+            .collect::<std::result::Result<Vec<u64>, _>>()
+            .ok()?;
+        if parts.len() != 3 {
+            return None;
+        }
+        Some(parts)
+    };
+    match (parse(next), parse(current)) {
+        (Some(a), Some(b)) => a > b,
+        _ => false,
+    }
 }
 pub async fn update(app: &Arc<App>, b: &Value, id: u64) -> Result<Value> {
     if app.home.join(".git").exists() {
@@ -1066,6 +1084,9 @@ pub async fn update(app: &Arc<App>, b: &Value, id: u64) -> Result<Value> {
         .error_for_status()?
         .json()
         .await?;
+    if !newer_version(text(&r, "tag_name"), env!("CARGO_PKG_VERSION")) {
+        bail!("Более нового стабильного выпуска пока нет")
+    }
     let target = if cfg!(windows) {
         "windows-x86_64.zip"
     } else if cfg!(target_arch = "aarch64") {
@@ -1218,6 +1239,13 @@ mod tests {
         assert!(build_options(&json!({"repository":"file:///bad"})).is_err());
         assert!(build_options(&json!({"ref":"--upload-pack=bad"})).is_err());
         assert!(build_options(&json!({"cmakeArgs":"-DOK=1\n--build"})).is_err());
+    }
+    #[test]
+    fn updates_never_offer_downgrades_or_prereleases() {
+        assert!(!newer_version("v2.8.1", "3.0.0"));
+        assert!(!newer_version("v3.0.0", "3.0.0"));
+        assert!(newer_version("v3.1.0", "3.0.0"));
+        assert!(!newer_version("v3.1.0-beta", "3.0.0"));
     }
     #[test]
     fn linux_dependencies_cover_supported_families() {

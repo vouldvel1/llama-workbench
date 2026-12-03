@@ -27,6 +27,26 @@ pub struct Monitor {
     log_tasks: HashMap<String, Value>,
 }
 pub type Shared = Arc<RwLock<Monitor>>;
+static LOG_ID: std::sync::LazyLock<regex::Regex> =
+    std::sync::LazyLock::new(|| regex::Regex::new(r"id\s+(\d+)\s*\|\s*task\s+(-?\d+)").unwrap());
+static LOG_PROMPT: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+    regex::Regex::new(
+        r"prompt eval time\s*=\s*([\d.]+) ms\s*/\s*(\d+) tokens.*?,\s*([\d.]+) tokens per second",
+    )
+    .unwrap()
+});
+static LOG_GENERATION: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+    regex::Regex::new(
+        r"\|.*?\beval time\s*=\s*([\d.]+) ms\s*/\s*(\d+) tokens.*?,\s*([\d.]+) tokens per second",
+    )
+    .unwrap()
+});
+static LOG_PROGRESS: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+    regex::Regex::new(
+        r"n_tokens\s*=\s*(\d+),\s*progress\s*=\s*([\d.]+).*?/\s*([\d.]+) tokens per second",
+    )
+    .unwrap()
+});
 impl Monitor {
     pub fn new(saved: Value) -> Self {
         Self {
@@ -50,7 +70,18 @@ impl Monitor {
             } else {
                 &s["next_token"]
             };
-            let slot = json!({"id":s["id"],"task":s["id_task"],"busy":s["is_processing"]==true,"capacity":s["n_ctx"],"used":s["n_prompt_tokens"],"input":s["n_prompt_tokens_processed"],"cached":s["n_prompt_tokens_cache"],"generated":next["n_decoded"],"remaining":next["n_remain"]});
+            let mut slot = json!({"id":s["id"],"task":s["id_task"],"busy":s["is_processing"]==true,"capacity":s["n_ctx"],"used":s["n_prompt_tokens"],"input":s["n_prompt_tokens_processed"],"cached":s["n_prompt_tokens_cache"],"generated":next["n_decoded"],"remaining":next["n_remain"]});
+            if slot["busy"] == true
+                && num(&slot, "generated", 0) == 0
+                && let Some(progress) = self
+                    .log_tasks
+                    .get(&format!("{}:{}", slot["id"], slot["task"]))
+            {
+                for k in ["progress", "progressAt", "prefill"] {
+                    slot[k] = progress[k].clone();
+                }
+                slot["input"] = json!(num(&slot, "input", 0).max(num(progress, "input", 0)));
+            }
             let n = slot["generated"].as_f64().unwrap_or(0.0);
             let key = format!("{}:{}:{}", self.epoch, slot["id"], slot["task"]);
             let task = self.tasks.entry(key.clone()).or_default();
@@ -171,8 +202,9 @@ impl Monitor {
         self.previous = m;
     }
     fn log(&mut self, line: &str) {
-        let id = regex::Regex::new(r"id\s+(\d+)\s*\|\s*task\s+(-?\d+)").unwrap();
-        let Some(c) = id.captures(line) else { return };
+        let Some(c) = LOG_ID.captures(line) else {
+            return;
+        };
         if c[2].starts_with('-') {
             return;
         }
@@ -181,13 +213,18 @@ impl Monitor {
         if line.contains("launch_slot_") {
             *task = json!({"slot":c[1].parse::<u64>().unwrap_or(0),"task":c[2].parse::<u64>().unwrap_or(0),"epoch":self.epoch});
         }
-        let prompt=regex::Regex::new(r"prompt eval time\s*=\s*([\d.]+) ms\s*/\s*(\d+) tokens.*?,\s*([\d.]+) tokens per second").unwrap();
-        let generation=regex::Regex::new(r"\|.*?\beval time\s*=\s*([\d.]+) ms\s*/\s*(\d+) tokens.*?,\s*([\d.]+) tokens per second").unwrap();
-        if let Some(c) = prompt.captures(line) {
+        if let Some(c) = LOG_PROGRESS.captures(line) {
+            task["input"] = json!(c[1].parse::<u64>().unwrap_or(0));
+            task["progress"] = json!(c[2].parse::<f64>().unwrap_or(0.0));
+            task["prefill"] = json!(c[3].parse::<f64>().unwrap_or(0.0));
+            task["progressAt"] = json!(config::now());
+            self.snapshot["prefill"] = task["prefill"].clone();
+        }
+        if let Some(c) = LOG_PROMPT.captures(line) {
             task["input"] = json!(c[2].parse::<u64>().unwrap_or(0));
             task["prefill"] = json!(c[3].parse::<f64>().unwrap_or(0.0));
             self.snapshot["prefill"] = task["prefill"].clone();
-        } else if let Some(c) = generation.captures(line) {
+        } else if let Some(c) = LOG_GENERATION.captures(line) {
             task["generated"] = json!(c[2].parse::<u64>().unwrap_or(0));
             task["average"] = json!(c[3].parse::<f64>().unwrap_or(0.0));
             task["endedAt"] = json!(config::now());
@@ -382,6 +419,15 @@ mod tests {
         m.slots(&slot(31, false), 5000);
         assert!(m.snapshot["current"].is_null());
         assert_eq!(m.snapshot["minimum"], 10.0);
+    }
+    #[test]
+    fn prefill_progress_survives_slot_refresh() {
+        let mut m = Monitor::new(json!({}));
+        m.log("slot print_timing: id 0 | task 5 | prompt processing, n_tokens = 2048, progress = 0.13, t = 150 s / 13.4 tokens per second");
+        m.slots(&json!([{"id":0,"id_task":5,"is_processing":true,"n_ctx":32768,"n_prompt_tokens_processed":100,"next_token":{"n_decoded":0}}]),1000);
+        assert_eq!(m.snapshot["slots"][0]["input"], 2048);
+        assert_eq!(m.snapshot["slots"][0]["prefill"], 13.4);
+        assert_eq!(m.snapshot["slots"][0]["progress"], 0.13);
     }
     #[test]
     fn metrics_cover_all_clients() {
