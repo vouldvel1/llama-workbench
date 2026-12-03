@@ -32,5 +32,9 @@ if [[ "$NO_PATH" == 0 ]]; then
    printf '\n# llama-workbench PATH\ncase ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac\n' >> "$PROFILE"
   fi
  done
+ if [[ "${SHELL:-}" == */fish || -d "$HOME/.config/fish" ]]; then
+  mkdir -p -- "$HOME/.config/fish/conf.d"
+  printf 'fish_add_path --prepend "$HOME/.local/bin"\n' > "$HOME/.config/fish/conf.d/llama-workbench.fish"
+ fi
 fi
 printf 'Terminal command: llama-workbench\nWebsite: llama-workbench web\nOpen a new terminal after first installation.\n'
