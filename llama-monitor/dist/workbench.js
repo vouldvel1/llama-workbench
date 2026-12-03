@@ -62,6 +62,8 @@ function renderArguments(){
 function previewCommand(){try{const c=readConfig(),args=exactArguments?c.launch.argsOverride:canonicalArguments(c);el('wb-command').textContent=JSON.stringify(c.launch.env,null,2)+'\n\n'+[c.server,...args].map(v=>JSON.stringify(String(v))).join(' ');}catch(e){el('wb-command').textContent=e.message;}}
 async function refreshState(){
  state=await api('state');
+ el('wb-app-version').textContent=state.version?'v'+state.version:'Версия неизвестна';
+ el('wb-app-version').title='Llama Workbench '+(state.version||'')+' · '+(state.runtime||'');
  el('wb-instance').textContent='Папка этой копии: '+state.home;
  if(configLoaded&&!dirty&&loadedConfigSignature!==JSON.stringify(state.cfg))loadConfig(state.cfg);
  const running=state.running,busy=pendingServerAction||state.jobs.some(j=>j.status==='running'&&['start','stop','restart','autotune'].includes(j.kind));

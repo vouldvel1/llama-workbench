@@ -1,5 +1,7 @@
 #[path = "../distribution.rs"]
 mod distribution;
+#[path = "../release_notes.rs"]
+mod release_notes;
 use anyhow::{Context, Result, bail};
 use sha2::{Digest, Sha256};
 use std::{
@@ -9,6 +11,13 @@ use std::{
 };
 fn main() -> Result<()> {
     let args = std::env::args().skip(1).collect::<Vec<_>>();
+    if args.len() == 3 && args[0] == "notes" {
+        let changelog =
+            fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("CHANGELOG.md"))?;
+        let notes = release_notes::extract(&changelog, &args[1])?;
+        fs::write(&args[2], notes)?;
+        return Ok(());
+    }
     if args.len() != 3 || args[0] != "package" {
         bail!("xtask package <binary> <windows-x86_64|linux-x86_64|linux-aarch64>")
     }

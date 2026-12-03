@@ -20,3 +20,5 @@ a{color:var(--accent)}.app-logo{color:var(--text)}.primary.danger-button,.primar
 #wb-tune-models{height:auto;min-height:110px;background-image:none;padding-right:10px}#wb-tune-results article{margin-top:12px}#wb-tune-results pre{max-height:240px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
 
 #wb-tune-form>details,#wb-tune-form>p,#wb-tune-form>button{grid-column:1/-1}#wb-tune-form details{min-width:0}#wb-tune-form label{min-width:0}
+
+.app-version{display:block;color:var(--muted);font:500 10px/1.4 ui-monospace,Consolas,monospace;letter-spacing:0;margin-top:8px}

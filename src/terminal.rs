@@ -7,7 +7,7 @@ use anyhow::{Context, Result, bail};
 use crossterm::{
     cursor,
     event::{self, Event, KeyCode, KeyEventKind},
-    execute,
+    execute, queue,
     terminal::{self},
 };
 use serde_json::{Value, json};
@@ -17,6 +17,7 @@ use std::{
     sync::Arc,
     time::Duration,
 };
+use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 struct Raw;
 impl Raw {
     fn new() -> Result<Self> {
@@ -33,41 +34,172 @@ impl Drop for Raw {
 }
 fn title(s: &str) {
     print!(
-        "\x1b[2J\x1b[H\x1b[38;2;181;200;220mLLAMA WORKBENCH\x1b[0m  /  {s}\r\n\x1b[38;2;92;108;124m{}\x1b[0m\r\n\r\n",
+        "\x1b[2J\x1b[H\x1b[38;2;181;200;220mLLAMA WORKBENCH v{}\x1b[0m  /  {s}\r\n\x1b[38;2;92;108;124m{}\x1b[0m\r\n\r\n",
+        env!("CARGO_PKG_VERSION"),
         "─".repeat(65)
     );
+}
+fn clipped(text: &str, width: usize) -> String {
+    let clean = text.chars().filter(|c| !c.is_control()).collect::<String>();
+    if UnicodeWidthStr::width(clean.as_str()) <= width {
+        return clean;
+    }
+    if width == 0 {
+        return String::new();
+    }
+    let mut result = String::new();
+    let mut used = 0;
+    for ch in clean.chars() {
+        let cells = UnicodeWidthChar::width(ch).unwrap_or(0);
+        if used + cells > width - 1 {
+            break;
+        }
+        result.push(ch);
+        used += cells;
+    }
+    result.push('…');
+    result
+}
+fn menu_lines(title: &str, items: &[String], selected: usize, cols: u16, rows: u16) -> Vec<String> {
+    let width = usize::from(cols.saturating_sub(1)).max(1);
+    let visible = usize::from(rows.saturating_sub(6)).max(1);
+    let start = selected.saturating_sub(visible - 1);
+    let mut lines = vec![
+        format!(
+            "\x1b[38;2;181;200;220m{}\x1b[0m",
+            clipped(
+                &format!("LLAMA WORKBENCH v{} / {title}", env!("CARGO_PKG_VERSION")),
+                width
+            )
+        ),
+        format!("\x1b[38;2;92;108;124m{}\x1b[0m", "─".repeat(width.min(65))),
+        String::new(),
+    ];
+    for (i, item) in items.iter().enumerate().skip(start).take(visible) {
+        let row = clipped(
+            &format!("{} {item}", if selected == i { " ›" } else { "  " }),
+            width,
+        );
+        lines.push(if selected == i {
+            format!("\x1b[48;2;32;45;57m\x1b[38;2;218;228;238m{row}\x1b[0m")
+        } else {
+            row
+        });
+    }
+    lines.push(String::new());
+    lines.push(format!(
+        "\x1b[38;2;128;146;163m{}\x1b[0m",
+        clipped(
+            &format!(
+                "↑ ↓ выбор   Enter открыть   Esc назад   {}/{}",
+                selected + 1,
+                items.len()
+            ),
+            width
+        )
+    ));
+    lines.truncate(usize::from(rows.saturating_sub(1)).max(1));
+    lines
+}
+#[derive(Default)]
+struct MenuFrame {
+    lines: Vec<String>,
+    size: (u16, u16),
+}
+impl MenuFrame {
+    fn draw(&mut self, out: &mut impl Write, lines: Vec<String>, size: (u16, u16)) -> Result<()> {
+        let fresh = self.lines.is_empty() || self.size != size;
+        let mut frame = Vec::new();
+        queue!(frame, terminal::BeginSynchronizedUpdate)?;
+        if fresh {
+            queue!(frame, terminal::Clear(terminal::ClearType::All))?;
+        }
+        for i in 0..lines.len().max(self.lines.len()) {
+            if i >= usize::from(size.1) {
+                break;
+            }
+            if fresh || lines.get(i) != self.lines.get(i) {
+                queue!(
+                    frame,
+                    cursor::MoveTo(0, i as u16),
+                    crossterm::style::ResetColor,
+                    terminal::Clear(terminal::ClearType::CurrentLine)
+                )?;
+                if let Some(line) = lines.get(i) {
+                    frame.extend_from_slice(line.as_bytes());
+                }
+            }
+        }
+        queue!(frame, terminal::EndSynchronizedUpdate)?;
+        out.write_all(&frame)?;
+        out.flush()?;
+        self.lines = lines;
+        self.size = size;
+        Ok(())
+    }
 }
 fn menu(title_text: &str, items: &[String]) -> Result<Option<usize>> {
     if !io::stdin().is_terminal() {
         bail!("Для меню нужен терминал. Используйте --help или api для автоматизации.")
     }
     let _raw = Raw::new()?;
+    if items.is_empty() {
+        return Ok(None);
+    }
     let mut selected = 0;
+    let mut frame = MenuFrame::default();
+    let mut stdout = io::stdout();
+    let mut size = terminal::size()?;
+    frame.draw(
+        &mut stdout,
+        menu_lines(title_text, items, selected, size.0, size.1),
+        size,
+    )?;
     loop {
-        title(title_text);
-        for (i, item) in items.iter().enumerate() {
-            if selected == i {
-                print!("\x1b[48;2;32;45;57m\x1b[38;2;218;228;238m › {item:<58}\x1b[0m\r\n")
-            } else {
-                print!("   {item}\r\n")
+        let previous = selected;
+        match event::read()? {
+            Event::Key(key) => {
+                if key.kind == KeyEventKind::Release {
+                    continue;
+                }
+                match key.code {
+                    KeyCode::Up => selected = selected.checked_sub(1).unwrap_or(items.len() - 1),
+                    KeyCode::Down => selected = (selected + 1) % items.len(),
+                    KeyCode::Home => selected = 0,
+                    KeyCode::End => selected = items.len() - 1,
+                    KeyCode::PageUp => {
+                        selected =
+                            selected.saturating_sub(usize::from(size.1.saturating_sub(6)).max(1))
+                    }
+                    KeyCode::PageDown => {
+                        selected = (selected + usize::from(size.1.saturating_sub(6)).max(1))
+                            .min(items.len() - 1)
+                    }
+                    KeyCode::Enter => return Ok(Some(selected)),
+                    KeyCode::Esc => return Ok(None),
+                    KeyCode::Char('c') if key.modifiers.contains(event::KeyModifiers::CONTROL) => {
+                        return Ok(None);
+                    }
+                    _ => {}
+                }
             }
-        }
-        print!("\r\n\x1b[38;2;128;146;163m↑ ↓ выбор   Enter открыть   Esc назад\x1b[0m");
-        io::stdout().flush()?;
-        if let Event::Key(key) = event::read()? {
-            if key.kind == KeyEventKind::Release {
+            Event::Resize(cols, rows) => {
+                size = (cols, rows);
+                frame.draw(
+                    &mut stdout,
+                    menu_lines(title_text, items, selected, cols, rows),
+                    size,
+                )?;
                 continue;
             }
-            match key.code {
-                KeyCode::Up => selected = selected.checked_sub(1).unwrap_or(items.len() - 1),
-                KeyCode::Down => selected = (selected + 1) % items.len(),
-                KeyCode::Enter => return Ok(Some(selected)),
-                KeyCode::Esc => return Ok(None),
-                KeyCode::Char('c') if key.modifiers.contains(event::KeyModifiers::CONTROL) => {
-                    return Ok(None);
-                }
-                _ => {}
-            }
+            _ => continue,
+        }
+        if previous != selected {
+            frame.draw(
+                &mut stdout,
+                menu_lines(title_text, items, selected, size.0, size.1),
+                size,
+            )?;
         }
     }
 }
@@ -221,7 +353,7 @@ fn bytes(n: f64) -> String {
     }
     format!("{n:.2} {unit}")
 }
-fn edit_config(app: &App, cfg: &Value) -> Result<Value> {
+fn edit_config(app: &App, cfg: &Value) -> Result<Option<Value>> {
     let mut cfg = config::materialize(cfg);
     let fields = [
         ("server", "llama-server"),
@@ -267,10 +399,10 @@ fn edit_config(app: &App, cfg: &Value) -> Result<Value> {
             .map(str::to_owned),
         );
         let Some(i) = menu("Параметры профиля", &items)? else {
-            return Ok(cfg);
+            return Ok(None);
         };
         if i == fields.len() + 3 {
-            return Ok(cfg);
+            return Ok(Some(cfg));
         }
         if i < fields.len() {
             let (key, label) = fields[i];
@@ -446,7 +578,9 @@ async fn profiles(app: Arc<App>) -> Result<()> {
         return Ok(());
     };
     if i < 2 {
-        let cfg = edit_config(&app, &state["cfg"])?;
+        let Some(cfg) = edit_config(&app, &state["cfg"])? else {
+            return Ok(());
+        };
         let name = ask("Название профиля", "Мой запуск")?;
         execute(
             app,
@@ -485,7 +619,10 @@ async fn profiles(app: Arc<App>) -> Result<()> {
             0 => execute(app, "profile-select", json!({"id":p["id"]})).await,
             1..=3 => {
                 let cfg = if action == 1 {
-                    edit_config(&app, &p["cfg"])?
+                    let Some(cfg) = edit_config(&app, &p["cfg"])? else {
+                        return Ok(());
+                    };
+                    cfg
                 } else {
                     p["cfg"].clone()
                 };
@@ -712,11 +849,55 @@ pub async fn run(app: Arc<App>, port: u16) -> Result<()> {
         }
         let action=async{match i{0|1=>{let route=if i==1{"restart"}else if running{"stop"}else{"start"};let active=app.get("activity",&Default::default()).await?;let interrupt=if active["active"]==true{ask("Есть активный запрос. Прервать его? y/N","n")?=="y"}else{false};if active["active"]==true&&!interrupt{return Ok(())}execute(app.clone(),route,json!({"interrupt":interrupt})).await},2=>models(app.clone()).await,3=>profiles(app.clone()).await,4=>setup(app.clone()).await,5=>{let opts=edit_json(&app,"autotune",&json!({"goal":"balanced","extended":false,"memorySearch":true,"qualityPolicy":"preserve","modelVariants":[],"customTrials":[]}))?;execute(app.clone(),"autotune",opts).await},6=>{let m=monitor::start(app.clone());let _raw=Raw::new()?;loop{title("Монитор · Esc назад");let s=m.read().await.snapshot.clone();print!("{}\r\nСейчас: {}  Мин: {}  Макс: {} ток/с\r\nPrefill: {} ток/с\r\nКонтекст: {} / {}\r\nСтатус: {}\r\n",text(&s["model"],"name"),s["current"],s["minimum"],s["maximum"],s["prefill"],s["context"]["used"],s["context"]["capacity"],s["status"]);io::stdout().flush()?;if event::poll(Duration::from_millis(500))?&& let Event::Key(k)=event::read()?&& k.code==KeyCode::Esc{break}}Ok(())},7=>logs(&app,true).await,8=>{let opts=edit_json(&app,"client",&json!({"client":"opencode2","model":"local-model","baseURL":format!("http://127.0.0.1:{}/v1",num(&state["cfg"],"port",8080)),"context":num(&state["cfg"],"context",16384),"output":4096,"apiKey":"local"}))?;let preview=app.post("client-preview",opts.clone()).await?;println!("{}",text(&preview,"text"));if ask("Сохранить? y/N","n")?=="y"{execute(app.clone(),"client-save",opts).await?;}Ok(())},9=>{if site{process::stop_site(&app).await}else{process::start_site(&app,"0.0.0.0",port).await}},10=>{let info=app.get("updates",&Default::default()).await?;println!("{}",serde_json::to_string_pretty(&info)?);if ask("Обновить? y/N","n")?=="y"{execute(app.clone(),"update",json!({})).await?;}Ok(())},_=>{let route=ask("Операция API (GET без тела / POST с JSON)","state")?;if ask("POST с JSON? y/N","n")?=="y"{let b=edit_json(&app,"request",&json!({}))?;execute(app.clone(),&route,b).await}else{println!("{}",serde_json::to_string_pretty(&app.get(&route,&Default::default()).await?)?);Ok(())}}}}.await;
         if let Err(e) = action {
-            println!("\nОшибка: {e}")
+            println!("\nОшибка: {e}");
+            pause();
         }
         if app.shutdown.is_cancelled() {
             return Ok(());
         }
-        pause();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn selecting_another_item_does_not_clear_the_screen() {
+        let items = vec!["First".into(), "Second".into(), "Third".into()];
+        let mut frame = MenuFrame::default();
+        let mut out = vec![];
+        frame
+            .draw(&mut out, menu_lines("Test", &items, 0, 80, 24), (80, 24))
+            .unwrap();
+        out.clear();
+        frame
+            .draw(&mut out, menu_lines("Test", &items, 1, 80, 24), (80, 24))
+            .unwrap();
+        let diff = String::from_utf8(out).unwrap();
+        assert!(!diff.contains("\x1b[2J"));
+        assert!(!diff.contains("LLAMA WORKBENCH"));
+        assert!(!diff.contains("Third"));
+        assert!(diff.contains("First"));
+        assert!(diff.contains("Second"));
+    }
+    #[test]
+    fn long_lists_fit_the_viewport_and_keep_selection_visible() {
+        let items = (0..100)
+            .map(|i| format!("Model {i} {}", "широкое имя ".repeat(20)))
+            .collect::<Vec<_>>();
+        let lines = menu_lines("Models", &items, 60, 40, 15);
+        assert!(lines.len() < 15);
+        assert!(lines.iter().any(|s| s.contains("Model 60")));
+        assert!(!lines.iter().any(|s| s.contains("Model 0 ")));
+        let ansi = regex::Regex::new(r"\x1b\[[0-9;]*m").unwrap();
+        for line in &lines {
+            assert!(UnicodeWidthStr::width(ansi.replace_all(line, "").as_ref()) < 40);
+        }
+    }
+    #[test]
+    fn clipping_handles_wide_characters_and_control_codes() {
+        assert_eq!(clipped("абвгд", 4), "абв…");
+        assert_eq!(clipped("世界abcd", 5), "世界…");
+        assert_eq!(clipped("a\nb", 10), "ab");
     }
 }

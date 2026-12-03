@@ -59,10 +59,16 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: test "v$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)" = "$TAG"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Extract release notes
+        env:
+          TAG: ${{ github.ref_name }}
+        run: cargo run --locked --bin xtask -- notes "$TAG" release/NOTES.md
       - run: cat release/*.sha256 > release/SHA256SUMS
       - name: Publish binaries
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" release/*.zip release/*.tar.gz release/SHA256SUMS --verify-tag --title "Llama Workbench $TAG" --notes-file CHANGELOG.md
+        run: gh release create "$TAG" release/*.zip release/*.tar.gz release/SHA256SUMS --verify-tag --title "Llama Workbench $TAG" --notes-file release/NOTES.md
