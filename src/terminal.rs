@@ -34,7 +34,7 @@ impl Drop for Raw {
 }
 fn title(s: &str) {
     print!(
-        "\x1b[2J\x1b[H\x1b[38;2;181;200;220mLLAMA WORKBENCH v{}\x1b[0m  /  {s}\r\n\x1b[38;2;92;108;124m{}\x1b[0m\r\n\r\n",
+        "\x1b[2J\x1b[H\x1b[38;2;181;200;220mLLAMA WORKBENCH v{}\x1b[0m\r\n{s}\r\n\x1b[38;2;92;108;124m{}\x1b[0m\r\n\r\n",
         env!("CARGO_PKG_VERSION"),
         "─".repeat(65)
     );
@@ -60,21 +60,56 @@ fn clipped(text: &str, width: usize) -> String {
     result.push('…');
     result
 }
+fn visible_items(title: &str, rows: u16) -> usize {
+    usize::from(rows)
+        .saturating_sub(6 + title.lines().count())
+        .max(1)
+}
+fn main_menu_title(state: &Value) -> String {
+    let running = state["running"] == true;
+    let cfg = if running && state["activeConfig"].is_object() {
+        &state["activeConfig"]
+    } else {
+        &state["cfg"]
+    };
+    let context = match cfg["context"].as_u64() {
+        Some(0) => "максимум модели (0)".to_owned(),
+        Some(n) if n % 1024 == 0 => format!("{}K ({n})", n / 1024),
+        Some(n) => format!("{n} токенов"),
+        None => "не указан".into(),
+    };
+    let model = Path::new(text(cfg, "model"))
+        .file_name()
+        .unwrap_or_default()
+        .to_string_lossy();
+    format!(
+        "{} · Контекст: {context}\nМодель: {model}",
+        if running {
+            "Сервер запущен"
+        } else {
+            "Сервер остановлен"
+        }
+    )
+}
 fn menu_lines(title: &str, items: &[String], selected: usize, cols: u16, rows: u16) -> Vec<String> {
     let width = usize::from(cols.saturating_sub(1)).max(1);
-    let visible = usize::from(rows.saturating_sub(6)).max(1);
+    let visible = visible_items(title, rows);
     let start = selected.saturating_sub(visible - 1);
-    let mut lines = vec![
-        format!(
-            "\x1b[38;2;181;200;220m{}\x1b[0m",
-            clipped(
-                &format!("LLAMA WORKBENCH v{} / {title}", env!("CARGO_PKG_VERSION")),
-                width
-            )
-        ),
-        format!("\x1b[38;2;92;108;124m{}\x1b[0m", "─".repeat(width.min(65))),
-        String::new(),
-    ];
+    let mut lines = vec![format!(
+        "\x1b[38;2;181;200;220m{}\x1b[0m",
+        clipped(
+            &format!("LLAMA WORKBENCH v{}", env!("CARGO_PKG_VERSION")),
+            width
+        )
+    )];
+    for line in title.lines() {
+        lines.push(clipped(line, width));
+    }
+    lines.push(format!(
+        "\x1b[38;2;92;108;124m{}\x1b[0m",
+        "─".repeat(width.min(65))
+    ));
+    lines.push(String::new());
     for (i, item) in items.iter().enumerate().skip(start).take(visible) {
         let row = clipped(
             &format!("{} {item}", if selected == i { " ›" } else { "  " }),
@@ -168,12 +203,11 @@ fn menu(title_text: &str, items: &[String]) -> Result<Option<usize>> {
                     KeyCode::Home => selected = 0,
                     KeyCode::End => selected = items.len() - 1,
                     KeyCode::PageUp => {
-                        selected =
-                            selected.saturating_sub(usize::from(size.1.saturating_sub(6)).max(1))
+                        selected = selected.saturating_sub(visible_items(title_text, size.1))
                     }
                     KeyCode::PageDown => {
-                        selected = (selected + usize::from(size.1.saturating_sub(6)).max(1))
-                            .min(items.len() - 1)
+                        selected =
+                            (selected + visible_items(title_text, size.1)).min(items.len() - 1)
                     }
                     KeyCode::Enter => return Ok(Some(selected)),
                     KeyCode::Esc => return Ok(None),
@@ -826,22 +860,7 @@ pub async fn run(app: Arc<App>, port: u16) -> Result<()> {
             "Операция API · все возможности без сайта".into(),
             "Выход".into(),
         ];
-        let Some(i) = menu(
-            &format!(
-                "{} · {}",
-                if running {
-                    "Сервер запущен"
-                } else {
-                    "Сервер остановлен"
-                },
-                Path::new(text(&state["cfg"], "model"))
-                    .file_name()
-                    .unwrap_or_default()
-                    .to_string_lossy()
-            ),
-            &items,
-        )?
-        else {
+        let Some(i) = menu(&main_menu_title(&state), &items)? else {
             return Ok(());
         };
         if i == 12 {
@@ -885,7 +904,13 @@ mod tests {
         let items = (0..100)
             .map(|i| format!("Model {i} {}", "широкое имя ".repeat(20)))
             .collect::<Vec<_>>();
-        let lines = menu_lines("Models", &items, 60, 40, 15);
+        let lines = menu_lines(
+            "Сервер остановлен · Контекст: 32K\nМодель: Qwen3.gguf",
+            &items,
+            60,
+            40,
+            15,
+        );
         assert!(lines.len() < 15);
         assert!(lines.iter().any(|s| s.contains("Model 60")));
         assert!(!lines.iter().any(|s| s.contains("Model 0 ")));
@@ -893,6 +918,22 @@ mod tests {
         for line in &lines {
             assert!(UnicodeWidthStr::width(ansi.replace_all(line, "").as_ref()) < 40);
         }
+    }
+    #[test]
+    fn header_uses_running_context_and_separates_model() {
+        let mut state = json!({"running":true,"cfg":{"model":"next.gguf","context":32768},"activeConfig":{"model":"active.gguf","context":16384}});
+        let header = main_menu_title(&state);
+        assert!(header.contains("16K (16384)"));
+        assert!(header.contains("\nМодель: active.gguf"));
+        assert!(!header.contains("next.gguf"));
+        let lines = menu_lines(&header, &["Start".into()], 0, 80, 24);
+        assert!(!lines[0].contains("Сервер"));
+        assert!(lines[1].contains("Контекст:"));
+        assert!(lines[2].contains("Модель:"));
+        state["running"] = json!(false);
+        assert!(main_menu_title(&state).contains("32K (32768)"));
+        state["cfg"]["context"] = json!(0);
+        assert!(main_menu_title(&state).contains("максимум модели (0)"));
     }
     #[test]
     fn clipping_handles_wide_characters_and_control_codes() {
