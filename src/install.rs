@@ -161,7 +161,7 @@ pub async fn status(app: &App) -> Result<Value> {
         .or_else(|| find_tool("opencode"))
         .unwrap_or_default();
     Ok(
-        json!({"system":system(),"home":app.home,"hardware":hw,"recommendation":{"backend":hw["suggestedBackend"],"gpuVendor":vendor,"source":if text(&cfg,"model").to_lowercase().contains("bonsai"){"prism"}else{"upstream"}},"tools":{"llama":inspect(text(&cfg,"server")).await,"opencode":inspect(&op.to_string_lossy()).await},"model":{"ready":Path::new(text(&cfg,"model")).is_file(),"name":Path::new(text(&cfg,"model")).file_name()},"installDir":cfg["installDir"],"installations":inventory(app),"dependencies":[],"platform":crate::app::platform()}),
+        json!({"system":system(),"home":app.home,"hardware":hw,"recommendation":{"backend":hw["suggestedBackend"],"gpuVendor":vendor,"source":if text(&cfg,"model").to_lowercase().contains("bonsai"){"prism"}else{"upstream"}},"tools":{"llama":inspect(text(&cfg,"server")).await,"opencode":inspect(&op.to_string_lossy()).await},"model":{"ready":Path::new(text(&cfg,"model")).is_file(),"name":Path::new(text(&cfg,"model")).file_name().map(|n|n.to_string_lossy())},"installDir":cfg["installDir"],"installations":inventory(app),"dependencies":[],"platform":crate::app::platform()}),
     )
 }
 fn inventory(app: &App) -> Value {

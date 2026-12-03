@@ -32,7 +32,10 @@ struct Args {
 }
 #[derive(clap::Subcommand, Debug)]
 enum Command {
-    Web,
+    Web {
+        #[arg(long)]
+        background: bool,
+    },
     Console,
     Start {
         #[arg(long)]
@@ -73,7 +76,8 @@ async fn main() -> Result<()> {
     let home = config::resolve_home(args.home)?;
     let app = Arc::new(app::App::new(home)?);
     match args.command.unwrap_or(Command::Console) {
-        Command::Web => web::serve(app, args.host, args.port).await,
+        Command::Web { background: true } => process::start_site(&app, &args.host, args.port).await,
+        Command::Web { background: false } => web::serve(app, args.host, args.port).await,
         Command::Console => terminal::run(app, args.port).await,
         Command::StopSite => process::stop_site(&app).await,
         Command::Logs { follow } => terminal::logs(&app, follow).await,

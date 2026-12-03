@@ -40,6 +40,11 @@ pub fn allowed(c: &Candidate, policy: &str) -> bool {
             && !c.custom
 }
 pub fn candidates(cfg: &Value, body: &Value, blocks: u64) -> Result<Vec<Candidate>> {
+    for key in ["modelVariants", "customTrials"] {
+        if !body[key].is_null() && !body[key].is_array() {
+            bail!("{key}: нужен массив")
+        }
+    }
     let mut all = vec![("Исходные параметры".to_owned(), cfg.clone(), false)];
     let extended = body["extended"] == true;
     let mut variants = vec![

@@ -1,4 +1,6 @@
 pub const FILES: &[&str] = &[
+    "llama-monitor/Start-Monitor.cmd",
+    "llama-monitor/start.sh",
     "README.md",
     "CHANGELOG.md",
     "package.json",

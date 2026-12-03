@@ -289,7 +289,7 @@ pub async fn fetch(
         if tasks.is_empty() && queue.is_empty() {
             break;
         }
-        tokio::select! {_ = cancel.cancelled()=>{},_ = tick.tick()=>{let n=received.load(Ordering::Relaxed);let speed=n.saturating_sub(resumed) as f64/began.elapsed().as_secs_f64().max(0.01);app.progress(id,json!({"file":dest.file_name().unwrap_or_default(),"received":n,"total":total,"percent":if total>0 {n as f64*100.0/total as f64}else{0.0},"speed":speed,"eta":if speed>0.0{Some(total.saturating_sub(n) as f64/speed)}else{None},"connections":limit,"engine":"rust"})).await;},r=tasks.join_next(),if !tasks.is_empty()=>{if let Some(r)=r{match r{Ok(Ok(()))=>{},Ok(Err(e))=>{error=Some(e);break},Err(e)=>{error=Some(e.into());break}}}}}
+        tokio::select! {_ = cancel.cancelled()=>{},_ = tick.tick()=>{let n=received.load(Ordering::Relaxed);let speed=n.saturating_sub(resumed) as f64/began.elapsed().as_secs_f64().max(0.01);app.progress(id,json!({"file":dest.file_name().unwrap_or_default().to_string_lossy(),"received":n,"total":total,"percent":if total>0 {n as f64*100.0/total as f64}else{0.0},"speed":speed,"eta":if speed>0.0{Some(total.saturating_sub(n) as f64/speed)}else{None},"connections":limit,"engine":"rust"})).await;},r=tasks.join_next(),if !tasks.is_empty()=>{if let Some(r)=r{match r{Ok(Ok(()))=>{},Ok(Err(e))=>{error=Some(e);break},Err(e)=>{error=Some(e.into());break}}}}}
     }
     if let Some(e) = error {
         tasks.abort_all();
@@ -315,7 +315,7 @@ pub async fn fetch(
     let _ = fs::remove_file(metadata_file);
     let _ = fs::remove_file(validator_file);
     let _ = fs::remove_dir(&dir);
-    app.progress(id,json!({"file":dest.file_name().unwrap_or_default(),"received":total,"total":total,"percent":100,"speed":total.saturating_sub(resumed) as f64/began.elapsed().as_secs_f64().max(0.01),"eta":0,"connections":0})).await;
+    app.progress(id,json!({"file":dest.file_name().unwrap_or_default().to_string_lossy(),"received":total,"total":total,"percent":100,"speed":total.saturating_sub(resumed) as f64/began.elapsed().as_secs_f64().max(0.01),"eta":0,"connections":0})).await;
     Ok(())
 }
 pub async fn model(

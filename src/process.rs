@@ -326,11 +326,77 @@ pub async fn stop_site(app: &App) -> Result<()> {
             .send()
             .await?
             .error_for_status()?;
+        for _ in 0..100 {
+            if fingerprint(config::num(&s, "pid", 0) as u32).is_none() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        if fingerprint(config::num(&s, "pid", 0) as u32).is_some() {
+            bail!("Сайт ещё завершает работу. Повторите установку через несколько секунд.")
+        }
         println!("Сайт выключен; модель продолжает работать.");
         return Ok(());
     }
     println!("Сайт уже выключен.");
     Ok(())
+}
+pub async fn start_site(app: &App, host: &str, port: u16) -> Result<()> {
+    let address = if host == "0.0.0.0" { "127.0.0.1" } else { host };
+    if tokio::net::TcpStream::connect((address, port))
+        .await
+        .is_ok()
+    {
+        bail!("Порт сайта {port} уже занят")
+    }
+    let file = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(app.data.join("monitor.log"))?;
+    let mut cmd = command(std::env::current_exe()?);
+    cmd.args([
+        "--home",
+        &app.home.to_string_lossy(),
+        "--port",
+        &port.to_string(),
+        "--host",
+        host,
+        "web",
+    ])
+    .stdin(Stdio::null())
+    .stdout(file.try_clone()?)
+    .stderr(file);
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        unsafe {
+            cmd.as_std_mut().pre_exec(|| {
+                if libc::setsid() == -1 {
+                    return Err(std::io::Error::last_os_error());
+                }
+                Ok(())
+            });
+        }
+    }
+    app.release_home();
+    let mut child = cmd.spawn()?;
+    let pid = child.id().context("Нет PID сайта")?;
+    for _ in 0..100 {
+        if child.try_wait()?.is_some() {
+            bail!(
+                "Сайт не запустился; журнал {}",
+                app.data.join("monitor.log").display()
+            )
+        }
+        if let Ok(state) = config::read(app.data.join("site-state.json"))
+            && config::num(&state, "pid", 0) == pid as u64
+        {
+            println!("Сайт: http://127.0.0.1:{port}");
+            return Ok(());
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    bail!("Сайт не подтвердил запуск; проверьте monitor.log")
 }
 
 #[cfg(test)]

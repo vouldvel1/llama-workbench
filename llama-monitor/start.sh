@@ -1,4 +1,4 @@
 #!/usr/bin/env bash
 set -euo pipefail
-DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-exec node "$DIR/server.mjs" "$@"
+DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+exec "$DIR/llama-workbench" --home "$DIR" web "$@"

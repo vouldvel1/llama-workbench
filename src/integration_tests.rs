@@ -292,3 +292,63 @@ async fn range_download_is_exact_and_bad_hash_is_never_published() {
     assert!(!bad.exists());
     server.abort();
 }
+
+#[tokio::test]
+async fn update_replaces_only_program_files_and_retains_backups_and_data() {
+    let sandbox = Sandbox::new();
+    let home = &sandbox.0;
+    let staged = home.join(".updates/test/extracted");
+    std::fs::create_dir_all(&staged).unwrap();
+    let mut files = crate::distribution::FILES
+        .iter()
+        .map(|s| s.to_string())
+        .collect::<Vec<_>>();
+    files.push(crate::install::executable("llama-workbench"));
+    for name in &files {
+        for (root, bytes) in [
+            (home.as_path(), b"old".as_slice()),
+            (staged.as_path(), b"new".as_slice()),
+        ] {
+            let f = root.join(name);
+            std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+            std::fs::write(f, bytes).unwrap();
+        }
+    }
+    let data = home.join("llama-manager/data/settings.json");
+    config::write(&data, &json!({"model":"my-model.gguf","context":32768})).unwrap();
+    std::fs::create_dir_all(home.join("models")).unwrap();
+    std::fs::write(home.join("models/keep.gguf"), b"weights").unwrap();
+    let manifest = home.join(".updates/test/apply.json");
+    config::write(&manifest,&json!({"home":home,"source":staged.join(crate::install::executable("llama-workbench")),"pid":0,"site":false})).unwrap();
+    crate::install::apply_update(&manifest).await.unwrap();
+    assert_eq!(
+        std::fs::read(home.join(crate::install::executable("llama-workbench"))).unwrap(),
+        b"new"
+    );
+    assert_eq!(config::read(data).unwrap()["context"], 32768);
+    assert_eq!(
+        std::fs::read(home.join("models/keep.gguf")).unwrap(),
+        b"weights"
+    );
+    assert!(
+        std::fs::read_dir(home.join(".backups"))
+            .unwrap()
+            .next()
+            .is_some()
+    );
+}
+
+#[tokio::test]
+async fn model_names_and_paths_are_strings_in_the_web_contract() {
+    let home = Sandbox::new();
+    let app = Arc::new(App::new(home.0.clone()).unwrap());
+    let mut cfg = config::defaults(&home.0);
+    cfg["server"] = json!("fake");
+    cfg["modelDirs"] = json!([home.0]);
+    std::fs::write(home.0.join("тест.gguf"), b"GGUF bad metadata").unwrap();
+    app.save_settings(&cfg).unwrap();
+    let list = app.get("models", &Default::default()).await.unwrap();
+    assert_eq!(list["local"][0]["name"], "тест.gguf");
+    assert!(list["local"][0]["file"].is_string());
+    assert_eq!(list["catalog"]["models"].as_array().unwrap().len(), 313);
+}
