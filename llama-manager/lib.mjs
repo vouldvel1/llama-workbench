@@ -80,7 +80,7 @@ export async function modelContext(file) {
 }
 export async function configurationFingerprint(cfg) {
   const [m, b] = await Promise.all([stat(cfg.model), stat(cfg.server)]);
-  return createHash('sha256').update(JSON.stringify([cfg.model,m.size,m.mtimeMs,cfg.server,b.size,b.mtimeMs,process.platform,os.release(),cfg.context,cfg.threads,cfg.backend])).digest('hex');
+  return createHash('sha256').update(JSON.stringify([cfg.model,m.size,m.mtimeMs,cfg.server,b.size,b.mtimeMs,process.platform,os.release(),cfg.context,cfg.threads,cfg.backend,cfg.profile,cfg.launch,os.cpus()[0]?.model])).digest('hex');
 }
 export async function models(dirs) {
   const found = new Set();
@@ -168,8 +168,8 @@ export async function stopServer(port = null) {
   for (let i = 0; i < 80; i++) { if (!await fingerprint(state.process_id)) return true; await pause(125); }
   throw new Error('Сервер не завершился за 10 секунд.');
 }
-export async function serverRequest(cfg, route, body, timeout = 300000) {
-  const res = await fetch(`http://${cfg.connectHost||'127.0.0.1'}:${cfg.port}${route}`, { method: body ? 'POST' : 'GET', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(timeout) });
+export async function serverRequest(cfg, route, body, timeout = 300000, signal) {
+  const res = await fetch(`http://${cfg.connectHost||'127.0.0.1'}:${cfg.port}${route}`, { method: body ? 'POST' : 'GET', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, signal: signal?AbortSignal.any([signal,AbortSignal.timeout(timeout)]):AbortSignal.timeout(timeout) });
   if (!res.ok) throw new Error(`${route}: HTTP ${res.status} ${(await res.text()).slice(0, 400)}`);
   return res.json();
 }
@@ -205,6 +205,7 @@ async function launchServer(cfg, profile = cfg.profile, override = {}, options =
   let exit = null; child.once('exit', code => { exit = code ?? -1; });
   const deadline = Date.now() + 180000;
   while (Date.now() < deadline) {
+    options.signal?.throwIfAborted();
     if (exit !== null || !await fingerprint(child.pid)) throw new Error(`Сервер завершился. Лог: ${log}`);
     try { await serverRequest(cfg, '/health', null, 1500); return state; } catch {}
     await pause(750);

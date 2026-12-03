@@ -179,7 +179,7 @@ async function interactive() {
       if (choice === '4') await extras.run(active?'restart':'start');
       if (choice === '5') {
         const goal = await select('Цель автоподбора', [{ id: 'generation', label: 'Быстрее генерация' }, { id: 'prefill', label: 'Быстрее обработка входа' }, { id: 'balanced', label: 'Меньше времени на полный ответ' }], item => item.label);
-        if (goal) { const extended = (await ask('Расширенный тест? (быстрый проверит 2 режима)', 'n')).toLowerCase() === 'y'; const best = await extras.job('autotune',{goal:goal.id,extended});if(best)console.log('Выбрано: '+best.profile); }
+        if (goal) { const extended = (await ask('Расширенный тест? (быстрый проверит до 4 вариантов и повторит исходный)', 'n')).toLowerCase() === 'y'; const best = await extras.job('autotune',{goal:goal.id,extended});if(best)console.log('Выбрано: '+best.profile); }
       }
       if (choice === '6') await extras.run('stop');
       if (choice === '7') await extras.statistics();
@@ -225,6 +225,6 @@ try {
     else { heading('Сервер готов'); note(path.basename(cfg.model),'text'); note(`Контекст: ${cfg.context||'по модели'} · ${PRESETS[best?.profile||cfg.profile]?.name || 'Автоподбор'}`); note(`http://127.0.0.1:${cfg.port}`,'accent'); note('Остановить: Stop.cmd или пункт «Остановить сервер» в меню.'); }
   }
   else if (flags.includes('--monitor')) await monitor();
-  else if (flags.includes('--autotune')) console.log(JSON.stringify(await tune(cfg, { goal: flag('--goal', 'balanced'), extended: flags.includes('--extended') }), null, 2));
+  else if (flags.includes('--autotune')) console.log(JSON.stringify(await (await terminalTools(cfg)).job('autotune',{goal:flag('--goal','balanced'),extended:flags.includes('--extended')}),null,2));
   else await interactive();
 } catch (error) { console.error(error.message); process.exitCode = 1; }

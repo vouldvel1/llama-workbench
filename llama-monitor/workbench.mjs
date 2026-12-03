@@ -81,7 +81,7 @@ export function createWorkbench({setServer=()=>{}}={}){
   function job(kind,fn){
     if(jobs.some(j=>j.status==='running' && (serverJobs.has(kind)?serverJobs.has(j.kind):!serverJobs.has(j.kind))))throw Error('Дождитесь текущей операции этого типа.');
     const controller=new AbortController();
-    const item={id:++serial,kind,cancellable:kind==='download',status:'running',startedAt:Date.now(),messages:[]};jobs.unshift(item);jobs.splice(10);controllers.set(item.id,controller);currentJob=item;
+    const item={id:++serial,kind,cancellable:['download','autotune'].includes(kind),status:'running',startedAt:Date.now(),messages:[]};jobs.unshift(item);jobs.splice(10);controllers.set(item.id,controller);currentJob=item;
     const report=message=>{item.messages.push(String(message).slice(0,2000));item.messages=item.messages.slice(-100);};
     Promise.resolve().then(()=>fn(item,report,controller.signal)).then(result=>{item.result=result;item.status='done';},e=>{item.error=e.message;item.code=e.code;item.details=e.details;item.status='error';}).finally(()=>{item.endedAt=Date.now();controllers.delete(item.id);});
     return {job:item.id};
@@ -160,11 +160,11 @@ export function createWorkbench({setServer=()=>{}}={}){
         if(route==='start'&&state)throw Error('Сервер уже запущен. Используйте перезапуск.');
         report('Проверка конфигурации и загрузка модели…');const result=await startServer(cfg,cfg.profile,{}, {force:Boolean(body.interrupt)});setServer(`http://${result.connectHost||'127.0.0.1'}:${result.port}`);report('Сервер готов.');return {pid:result.process_id};
       });
-      if(route==='autotune')return job(route,async(item,report)=>{
-        const cfg=await settings(),active=await ownedState();if(active){if(active.port!==cfg.port)throw Error('Для автоподбора выберите порт работающего сервера.');await idleGuard(active,body);if(body.interrupt)await stopServer(active.port);}
+      if(route==='autotune')return job(route,async(item,report,signal)=>{
+        const cfg=await settings(),active=await ownedState();if(active){if(active.port!==cfg.port)throw Error('Для автоподбора выберите порт работающего сервера.');await idleGuard(active,body);}
         if(!['generation','prefill','balanced'].includes(body.goal))throw Error('Выберите цель настройки.');
-        const best=await tune(cfg,{goal:body.goal,extended:Boolean(body.extended),log:report});
-        const latest=await settings();latest.selectedProfileId=null;latest.profile=best.profile;latest.launch={...Object.fromEntries(Object.entries(cfg.launch||{}).filter(([key])=>['gpuLayers','parallel','extraArgs'].includes(key))),...best.override};await saveSettings(latest);return {profile:best.name};
+        const best=await tune(cfg,{goal:body.goal,extended:Boolean(body.extended),log:report,signal});
+        const saved=await profiles.save({name:('Автоподбор · '+path.basename(cfg.model)+' · '+new Date().toLocaleString('ru-RU')).slice(0,80),cfg:best.cfg,select:true},await settings());return {profile:best.name,profileId:saved.id,results:best.results,trials:best.trials.map(t=>({name:t.name,ok:t.ok,generation:t.generation,prefill:t.prefill,error:t.error}))};
       });
       if(route==='refresh-catalog')return job(route,()=>bonsaiCatalog(true).then(c=>({repositories:c.models.length})));
       if(route==='download')return job(route,async(item,report,signal)=>{
