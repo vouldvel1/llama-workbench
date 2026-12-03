@@ -1,4 +1,5 @@
 mod app;
+mod benchmark;
 mod config;
 mod distribution;
 mod download;

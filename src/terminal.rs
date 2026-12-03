@@ -399,7 +399,11 @@ pub async fn result(app: Arc<App>, value: Value) -> Result<()> {
                     bail!("{}", text(job, "error"))
                 }
                 drop(_raw);
-                println!("{}", serde_json::to_string_pretty(&job["result"])?);
+                if job["kind"] == "benchmark" {
+                    benchmark_summary(&job["result"]);
+                } else {
+                    println!("{}", serde_json::to_string_pretty(&job["result"])?);
+                }
                 return Ok(());
             }
             if io::stdin().is_terminal()
@@ -1055,6 +1059,142 @@ async fn autotune_menu(app: Arc<App>) -> Result<()> {
         }
     }
 }
+fn benchmark_summary(report: &Value) {
+    println!("Бенчмарк {} · {}", report["id"], text(report, "status"));
+    if let Some(rows) = report["rows"].as_array() {
+        for r in rows {
+            println!(
+                "{} · вход {} / вывод {}",
+                text(r, "profile"),
+                r["prompt"],
+                r["output"]
+            );
+            if r["ok"] != true {
+                println!("Ошибка: {}", text(r, "error"));
+                continue;
+            }
+            println!(
+                "Первый: prefill {:.1}; генерация {:.1} ток/с",
+                r["first"]["prompt_per_second"].as_f64().unwrap_or(0.0),
+                r["first"]["predicted_per_second"].as_f64().unwrap_or(0.0)
+            );
+            for (key, label) in [("prefill", "Prefill"), ("generation", "Генерация")] {
+                println!(
+                    "{label}: средняя {:.1}; мин {:.1}; макс {:.1} ток/с",
+                    r[key]["mean"].as_f64().unwrap_or(0.0),
+                    r[key]["min"].as_f64().unwrap_or(0.0),
+                    r[key]["max"].as_f64().unwrap_or(0.0)
+                );
+            }
+        }
+    }
+}
+async fn benchmark_menu(app: Arc<App>) -> Result<()> {
+    let mut options = json!({"prompts":[512],"output":128,"repeats":3,"profileIds":[]});
+    loop {
+        let labels = vec![
+            format!("Длины входа: {}", options["prompts"]),
+            format!("Вывод: {} токенов", options["output"]),
+            format!("Повторов: {}", options["repeats"]),
+            format!(
+                "Сравнить профили: {} выбрано",
+                options["profileIds"].as_array().unwrap().len()
+            ),
+            "Запустить бенчмарк".into(),
+            "История результатов".into(),
+            "Назад без запуска".into(),
+        ];
+        let Some(i) = menu(
+            "Бенчмарки · без изменения настроек\nПервый запрос и прогретые повторы; исходный сервер восстановится.",
+            &labels,
+        )?
+        else {
+            return Ok(());
+        };
+        match i {
+            0 => {
+                let value = ask("Длины входа через запятую", "512,2048")?;
+                options["prompts"] = json!(
+                    value
+                        .split(',')
+                        .map(|s| s.trim().parse::<u64>())
+                        .collect::<std::result::Result<Vec<_>, _>>()?
+                );
+            }
+            1 => options["output"] = json!(ask("Токенов вывода", "128")?.parse::<u64>()?),
+            2 => {
+                options["repeats"] =
+                    json!(ask("Повторов · первый + прогретые, 2–10", "3")?.parse::<u64>()?)
+            }
+            3 => {
+                let state = app.get("state", &Default::default()).await?;
+                let profiles = state["profiles"].as_array().unwrap();
+                loop {
+                    let chosen = options["profileIds"].as_array().unwrap();
+                    let mut items =
+                        vec!["Готово · без выбора используются текущие настройки".into()];
+                    items.extend(profiles.iter().map(|p| {
+                        format!(
+                            "[{}] {}",
+                            if chosen.contains(&p["id"]) { "x" } else { " " },
+                            text(p, "name")
+                        )
+                    }));
+                    let Some(j) = menu("Сравнение профилей · до восьми", &items)?
+                    else {
+                        break;
+                    };
+                    if j == 0 {
+                        break;
+                    }
+                    let chosen = options["profileIds"].as_array_mut().unwrap();
+                    let id = &profiles[j - 1]["id"];
+                    if let Some(index) = chosen.iter().position(|v| v == id) {
+                        chosen.remove(index);
+                    } else if chosen.len() < 8 {
+                        chosen.push(id.clone());
+                    }
+                }
+            }
+            4 => {
+                let activity = app.get("activity", &Default::default()).await?;
+                if activity["active"] == true {
+                    if menu(
+                        "Есть активный запрос · бенчмарк прервёт его",
+                        &["Назад без прерывания".into(), "Прервать и начать".into()],
+                    )? != Some(1)
+                    {
+                        continue;
+                    }
+                    options["interrupt"] = json!(true);
+                }
+                execute(app.clone(), "benchmark", options.clone()).await?;
+                println!("Отчёты: {}", app.data.join("benchmarks").display());
+                pause();
+            }
+            5 => {
+                let result = app.get("benchmarks", &Default::default()).await?;
+                let reports = result["reports"].as_array().unwrap();
+                let items = reports
+                    .iter()
+                    .map(|r| format!("{} · {}", r["id"], text(r, "status")))
+                    .collect::<Vec<_>>();
+                if let Some(j) = menu("История бенчмарков", &items)? {
+                    benchmark_summary(&reports[j]);
+                    println!(
+                        "JSON: {}",
+                        app.data
+                            .join("benchmarks")
+                            .join(format!("{}.json", reports[j]["id"]))
+                            .display()
+                    );
+                    pause();
+                }
+            }
+            _ => return Ok(()),
+        }
+    }
+}
 pub async fn run(app: Arc<App>, port: u16) -> Result<()> {
     let _ = app.post("initialise", json!({})).await;
     loop {
@@ -1089,15 +1229,16 @@ pub async fn run(app: Arc<App>, port: u16) -> Result<()> {
             .into(),
             "Обновление Workbench".into(),
             "Операция API · все возможности без сайта".into(),
+            "Бенчмарки".into(),
             "Выход".into(),
         ];
         let Some(i) = menu(&main_menu_title(&state), &items)? else {
             return Ok(());
         };
-        if i == 12 {
+        if i == 13 {
             return Ok(());
         }
-        let action=async{match i{0|1=>{let route=if i==1{"restart"}else if running{"stop"}else{"start"};let active=app.get("activity",&Default::default()).await?;let interrupt=if active["active"]==true{ask("Есть активный запрос. Прервать его? y/N","n")?=="y"}else{false};if active["active"]==true&&!interrupt{return Ok(())}execute(app.clone(),route,json!({"interrupt":interrupt})).await},2=>models(app.clone()).await,3=>profiles(app.clone()).await,4=>setup(app.clone()).await,5=>autotune_menu(app.clone()).await,6=>{let m=monitor::start(app.clone());let _raw=Raw::new()?;loop{title("Монитор · Esc назад");let s=m.read().await.snapshot.clone();print!("{}\r\nСейчас: {}  Мин: {}  Макс: {} ток/с\r\nPrefill: {} ток/с\r\nКонтекст: {} / {}\r\nСтатус: {}\r\n",text(&s["model"],"name"),s["current"],s["minimum"],s["maximum"],s["prefill"],s["context"]["used"],s["context"]["capacity"],s["status"]);io::stdout().flush()?;if event::poll(Duration::from_millis(500))?&& let Event::Key(k)=event::read()?&& k.code==KeyCode::Esc{break}}Ok(())},7=>logs(&app,true).await,8=>{let opts=edit_json(&app,"client",&json!({"client":"opencode2","model":"local-model","baseURL":format!("http://127.0.0.1:{}/v1",num(&state["cfg"],"port",8080)),"context":num(&state["cfg"],"context",16384),"output":4096,"apiKey":"local"}))?;let preview=app.post("client-preview",opts.clone()).await?;println!("{}",text(&preview,"text"));if ask("Сохранить? y/N","n")?=="y"{execute(app.clone(),"client-save",opts).await?;}Ok(())},9=>{if site{process::stop_site(&app).await}else{process::start_site(&app,"0.0.0.0",port).await}},10=>{let info=app.get("updates",&Default::default()).await?;println!("{}",serde_json::to_string_pretty(&info)?);if ask("Обновить? y/N","n")?=="y"{execute(app.clone(),"update",json!({})).await?;}Ok(())},_=>{let route=ask("Операция API (GET без тела / POST с JSON)","state")?;if ask("POST с JSON? y/N","n")?=="y"{let b=edit_json(&app,"request",&json!({}))?;execute(app.clone(),&route,b).await}else{println!("{}",serde_json::to_string_pretty(&app.get(&route,&Default::default()).await?)?);Ok(())}}}}.await;
+        let action=async{match i{0|1=>{let route=if i==1{"restart"}else if running{"stop"}else{"start"};let active=app.get("activity",&Default::default()).await?;let interrupt=if active["active"]==true{ask("Есть активный запрос. Прервать его? y/N","n")?=="y"}else{false};if active["active"]==true&&!interrupt{return Ok(())}execute(app.clone(),route,json!({"interrupt":interrupt})).await},2=>models(app.clone()).await,3=>profiles(app.clone()).await,4=>setup(app.clone()).await,5=>autotune_menu(app.clone()).await,6=>{let m=monitor::start(app.clone());let _raw=Raw::new()?;loop{title("Монитор · Esc назад");let s=m.read().await.snapshot.clone();print!("{}\r\nСейчас: {}  Мин: {}  Макс: {} ток/с\r\nPrefill: {} ток/с\r\nКонтекст: {} / {}\r\nСтатус: {}\r\n",text(&s["model"],"name"),s["current"],s["minimum"],s["maximum"],s["prefill"],s["context"]["used"],s["context"]["capacity"],s["status"]);io::stdout().flush()?;if event::poll(Duration::from_millis(500))?&& let Event::Key(k)=event::read()?&& k.code==KeyCode::Esc{break}}Ok(())},7=>logs(&app,true).await,8=>{let opts=edit_json(&app,"client",&json!({"client":"opencode2","model":"local-model","baseURL":format!("http://127.0.0.1:{}/v1",num(&state["cfg"],"port",8080)),"context":num(&state["cfg"],"context",16384),"output":4096,"apiKey":"local"}))?;let preview=app.post("client-preview",opts.clone()).await?;println!("{}",text(&preview,"text"));if ask("Сохранить? y/N","n")?=="y"{execute(app.clone(),"client-save",opts).await?;}Ok(())},9=>{if site{process::stop_site(&app).await}else{process::start_site(&app,"0.0.0.0",port).await}},12=>benchmark_menu(app.clone()).await,10=>{let info=app.get("updates",&Default::default()).await?;println!("{}",serde_json::to_string_pretty(&info)?);if ask("Обновить? y/N","n")?=="y"{execute(app.clone(),"update",json!({})).await?;}Ok(())},_=>{let route=ask("Операция API (GET без тела / POST с JSON)","state")?;if ask("POST с JSON? y/N","n")?=="y"{let b=edit_json(&app,"request",&json!({}))?;execute(app.clone(),&route,b).await}else{println!("{}",serde_json::to_string_pretty(&app.get(&route,&Default::default()).await?)?);Ok(())}}}}.await;
         if let Err(e) = action {
             println!("\nОшибка: {e}");
             pause();

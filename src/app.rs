@@ -403,6 +403,7 @@ impl App {
                     json!({"home":self.home,"dataDirectory":self.data,"cfg":cfg,"presets":config::presets(),"profiles":profiles,"profileState":{"selectedId":selected.map(|p|p["id"].clone()),"selectedName":selected.map(|p|text(p,"name")).unwrap_or("Несохранённая конфигурация"),"runningMatches":matches,"profiles":profiles},"running":running,"responsive":responsive,"pid":state.as_ref().map(|s|s["process_id"].clone()),"activeConfig":active,"plan":plan,"jobs":*self.jobs.lock().await,"platform":platform(),"runtime":"rust","version":env!("CARGO_PKG_VERSION")}),
                 )
             }
+            "benchmarks" => Ok(json!({"reports":crate::benchmark::history(self)})),
             "activity" => Ok(process::activity(self).await),
             "logs" => self.log_tail(),
             "hardware" => install::hardware().await,
@@ -450,7 +451,7 @@ impl App {
             return Ok(v);
         }
         self.acquire_home()?;
-        if ["stop", "restart", "autotune"].contains(&route) {
+        if ["stop", "restart", "autotune", "benchmark"].contains(&route) {
             if body["interrupt"] == true
                 && let Some(s) = process::owned(self)
                 && body["interruptFor"].is_string()
@@ -588,6 +589,7 @@ impl App {
             | "restart"
             | "stop"
             | "autotune"
+            | "benchmark"
             | "download"
             | "install"
             | "install-dependencies"
@@ -597,7 +599,8 @@ impl App {
         }
     }
     async fn spawn_job(self: &Arc<Self>, kind: &str, body: Value) -> Result<Value> {
-        let server_job = |s: &str| ["start", "restart", "stop", "autotune"].contains(&s);
+        let server_job =
+            |s: &str| ["start", "restart", "stop", "autotune", "benchmark"].contains(&s);
         let mut jobs = self.jobs.lock().await;
         if jobs.iter().any(|j| {
             j["status"] == "running"
@@ -609,7 +612,7 @@ impl App {
         }
         let id = config::now();
         let cancel = CancellationToken::new();
-        jobs.insert(0,json!({"id":id,"kind":kind,"status":"running","cancellable":(["download","autotune"].contains(&kind)),"startedAt":id,"messages":[]}));
+        jobs.insert(0,json!({"id":id,"kind":kind,"status":"running","cancellable":(["download","autotune","benchmark"].contains(&kind)),"startedAt":id,"messages":[]}));
         jobs.truncate(10);
         self.cancellations.lock().await.insert(id, cancel.clone());
         drop(jobs);
@@ -678,6 +681,11 @@ impl App {
                         Err(e)
                     }
                 }
+            }
+            "benchmark" => {
+                let _g = self.server_lock.lock().await;
+                process::idle_guard(self, body["interrupt"] == true).await?;
+                crate::benchmark::run(self, body, id, cancel).await
             }
             "autotune" => {
                 let _g = self.server_lock.lock().await;

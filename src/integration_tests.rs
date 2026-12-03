@@ -210,6 +210,91 @@ async fn autotune_uses_server_requests_restores_constraints_and_starts_winner() 
     process::stop(&app).await.unwrap();
 }
 #[tokio::test]
+async fn benchmark_compares_profiles_and_restores_server_without_editing_settings() {
+    let home = Sandbox::new();
+    let cfg = fixture(&home).await;
+    let app = Arc::new(App::new(home.0.clone()).unwrap());
+    let a = app
+        .save_profile(&json!({"name":"First","cfg":cfg,"select":true}))
+        .await
+        .unwrap();
+    let other = config::change(&cfg, &json!({"batch":1024})).unwrap();
+    let b = app
+        .save_profile(&json!({"name":"Second","cfg":other,"select":false}))
+        .await
+        .unwrap();
+    let before = app.settings().unwrap();
+    let profiles = app.profiles();
+    process::start(&app, &before, &CancellationToken::new())
+        .await
+        .unwrap();
+    let result = crate::benchmark::run(
+        &app,
+        &json!({"profileIds":[a["id"],b["id"]],"prompts":[512],"output":64,"repeats":2}),
+        7,
+        &CancellationToken::new(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(result["status"], "done");
+    assert_eq!(result["rows"].as_array().unwrap().len(), 2);
+    assert_eq!(result["rows"][0]["samples"].as_array().unwrap().len(), 2);
+    assert_eq!(result["rows"][1]["generation"]["mean"], 20.0);
+    assert_eq!(app.settings().unwrap(), before);
+    assert_eq!(app.profiles(), profiles);
+    assert!(process::owned(&app).is_some());
+    assert!(app.data.join("benchmarks/7.csv").is_file());
+    assert_eq!(crate::benchmark::history(&app)[0]["id"], 7);
+    process::stop(&app).await.unwrap();
+    let cancelled = CancellationToken::new();
+    cancelled.cancel();
+    assert!(
+        crate::benchmark::run(
+            &app,
+            &json!({"prompts":[512],"output":64,"repeats":2}),
+            8,
+            &cancelled
+        )
+        .await
+        .is_err()
+    );
+    assert!(process::owned(&app).is_none());
+    assert_eq!(
+        config::read(app.data.join("benchmarks/8.json")).unwrap()["status"],
+        "cancelled"
+    );
+}
+#[tokio::test]
+async fn benchmark_rejects_bad_samples_and_invalid_workloads() {
+    let home = Sandbox::new();
+    let cfg = fixture(&home).await;
+    let app = Arc::new(App::new(home.0.clone()).unwrap());
+    app.save_settings(&cfg).unwrap();
+    let report = crate::benchmark::run(
+        &app,
+        &json!({"prompts":[256],"output":64,"repeats":2}),
+        9,
+        &CancellationToken::new(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(report["status"], "partial");
+    assert_eq!(report["rows"][0]["ok"], false);
+    assert!(report["rows"][0]["prefill"].is_null());
+    assert!(process::owned(&app).is_none());
+    assert!(
+        crate::benchmark::run(
+            &app,
+            &json!({"prompts":[32768],"output":64,"repeats":2}),
+            10,
+            &CancellationToken::new()
+        )
+        .await
+        .is_err()
+    );
+    assert!(!app.data.join("benchmarks/10.json").exists());
+}
+#[tokio::test]
 async fn cancelled_autotune_restores_running_server_without_selecting_profile() {
     let home = Sandbox::new();
     let cfg = fixture(&home).await;
