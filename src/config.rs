@@ -222,7 +222,12 @@ pub fn materialize(cfg: &Value) -> Value {
     };
     let launch = merge(p, &c["launch"]);
     c["launch"] = launch;
-    c["launch"]["env"] = merge(&p["env"], &cfg["launch"]["env"]);
+    // An explicitly empty environment disables template overrides too.
+    c["launch"]["env"] = if cfg["launch"]["env"].is_object() {
+        cfg["launch"]["env"].clone()
+    } else {
+        p["env"].clone()
+    };
     for key in ["kvK", "kvV"] {
         if !c["launch"][key].is_string() {
             c["launch"][key] = c["launch"]["kv"].clone();
@@ -477,6 +482,17 @@ pub fn model_files(dirs: &Value) -> Vec<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn explicitly_cleared_environment_is_not_reintroduced_by_a_preset() {
+        let cfg = json!({"server":"llama-server","model":"m.gguf","context":4096,"threads":4,"port":8080,"profile":"generation","launch":{"env":{}}});
+        assert!(plan(&cfg).unwrap().env.is_empty());
+        assert!(
+            plan(&change(&cfg, &json!({"batch":1024})).unwrap())
+                .unwrap()
+                .env
+                .is_empty()
+        );
+    }
     #[test]
     fn exact_args_remain_authoritative() {
         let cfg = json!({"server":"llama-server","launch":{"argsOverride":["-m","a.gguf","-c","16384","-ngl","27","--port=8099","--host","0.0.0.0","--custom","-1"]},"profile":"universal"});
