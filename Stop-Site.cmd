@@ -1,3 +1,3 @@
 @echo off
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0llama-manager\bootstrap.ps1" --stop-site
+"%~dp0llama-workbench.exe" --home "%~dp0." stop-site %*
 if errorlevel 1 pause

@@ -24,7 +24,9 @@ TEMP_ROOT="$(cd -- "${TMPDIR:-/tmp}" && pwd -P)"
 SCRATCH="$(mktemp -d "$TEMP_ROOT/llama-workbench.XXXXXXXX")"
 cleanup(){ case "$SCRATCH" in "$TEMP_ROOT"/llama-workbench.*) rm -rf -- "$SCRATCH" ;; esac; }
 trap cleanup EXIT
-ARCHIVE="$SCRATCH/llama-workbench.tar.gz"
+case "$(uname -m)" in x86_64) PLATFORM=linux-x86_64 ;; aarch64|arm64) PLATFORM=linux-aarch64 ;; *) echo "Unsupported architecture" >&2; exit 1 ;; esac
+ASSET="llama-workbench-$PLATFORM.tar.gz"
+ARCHIVE="$SCRATCH/$ASSET"
 SUMS="$SCRATCH/SHA256SUMS"
 if [[ -n "$ARCHIVE_PATH" ]]; then
  [[ -n "$CHECKSUM_PATH" ]] || { echo 'A checksum file is required for a local archive.' >&2; exit 1; }
@@ -35,10 +37,10 @@ else
  command -v curl >/dev/null || { echo 'Install curl and retry.' >&2; exit 1; }
  if [[ "$VERSION" == latest ]]; then BASE="https://github.com/$REPOSITORY/releases/latest/download"; else BASE="https://github.com/$REPOSITORY/releases/download/$VERSION"; fi
  echo 'Downloading Llama Workbench...'
- curl --fail --location --retry 3 "$BASE/llama-workbench.tar.gz" -o "$ARCHIVE"
+ curl --fail --location --retry 3 "$BASE/$ASSET" -o "$ARCHIVE"
  curl --fail --location --retry 3 "$BASE/SHA256SUMS" -o "$SUMS"
 fi
-EXPECTED="$(awk '$2=="llama-workbench.tar.gz" {gsub(/\r/,"",$1); print $1}' "$SUMS")"
+EXPECTED="$(awk -v asset="$ASSET" '$2==asset {gsub(/\r/,"",$1); print $1}' "$SUMS")"
 [[ "$EXPECTED" =~ ^[a-fA-F0-9]{64}$ ]] || { echo 'The release has no valid TAR checksum.' >&2; exit 1; }
 printf '%s  %s\n' "$EXPECTED" "$ARCHIVE" | sha256sum --check --status || { echo 'Checksum mismatch. Nothing was installed.' >&2; exit 1; }
 mapfile -t FILES < <(tar -tzf "$ARCHIVE")
@@ -48,11 +50,11 @@ done
 if tar -tvzf "$ARCHIVE" | grep -E '^[lh]' >/dev/null; then echo 'Unexpected link in release archive.' >&2; exit 1; fi
 mkdir -- "$SCRATCH/program"
 tar -xzf "$ARCHIVE" -C "$SCRATCH/program"
-[[ -f "$SCRATCH/program/llama.sh" && -f "$SCRATCH/program/package.json" ]] || { echo 'Not a Workbench release.' >&2; exit 1; }
+[[ -f "$SCRATCH/program/llama-workbench" && -f "$SCRATCH/program/package.json" ]] || { echo 'Not a Workbench release.' >&2; exit 1; }
 grep -Eq '"name"[[:space:]]*:[[:space:]]*"llama-workbench"' "$SCRATCH/program/package.json" || { echo 'Not a Workbench release.' >&2; exit 1; }
 if [[ -d "$DESTINATION" && -n "$(ls -A -- "$DESTINATION")" ]]; then
  [[ -f "$DESTINATION/package.json" ]] && grep -Eq '"name"[[:space:]]*:[[:space:]]*"llama-workbench"' "$DESTINATION/package.json" || { echo 'The destination contains another project. Choose a different folder.' >&2; exit 1; }
- if [[ -f "${LLAMA_MANAGER_DATA:-$DESTINATION/llama-manager/data}/site-state.json" ]]; then bash "$DESTINATION/llama.sh" --stop-site; fi
+ if [[ -f "${LLAMA_MANAGER_DATA:-$DESTINATION/llama-manager/data}/site-state.json" ]]; then if [[ -x "$DESTINATION/llama-workbench" ]]; then "$DESTINATION/llama-workbench" --home "$DESTINATION" stop-site; else bash "$DESTINATION/llama.sh" --stop-site; fi; fi
 fi
 mkdir -p -- "$DESTINATION"
 DESTINATION="$(cd -- "$DESTINATION" && pwd)"

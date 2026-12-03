@@ -1,4 +1,7 @@
 node_modules/
+/target/
+/.updates/
+*.parts/
 /release/
 /work/
 /.backups/

@@ -1,4 +1,4 @@
 #!/usr/bin/env bash
 set -euo pipefail
-DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-exec bash "$DIR/../llama.sh" --start --profile auto "$@"
+DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+exec "$DIR/llama-workbench" --home "$DIR" start "$@"

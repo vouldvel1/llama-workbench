@@ -1,0 +1,294 @@
+use crate::{app::App, config, download, process, tune, web};
+use serde_json::{Value, json};
+use std::{path::PathBuf, sync::Arc};
+use tokio_util::sync::CancellationToken;
+struct Sandbox(PathBuf);
+impl Sandbox {
+    fn new() -> Self {
+        let p = std::env::temp_dir().join(format!(
+            "llama-workbench-rust-test-{}",
+            uuid::Uuid::new_v4()
+        ));
+        std::fs::create_dir_all(&p).unwrap();
+        Self(p)
+    }
+}
+impl Drop for Sandbox {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+async fn fixture(home: &Sandbox) -> Value {
+    let binary = home.0.join(if cfg!(windows) {
+        "fixture.exe"
+    } else {
+        "fixture"
+    });
+    let status = process::command("rustc")
+        .arg(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/fixtures/llama.rs"
+        ))
+        .args(["-o", &binary.to_string_lossy()])
+        .status()
+        .await
+        .unwrap();
+    assert!(status.success());
+    let model = home.0.join("fixture.gguf");
+    std::fs::write(&model, b"GGUF fixture").unwrap();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    drop(listener);
+    let mut cfg = config::defaults(&home.0);
+    cfg["server"] = json!(binary);
+    cfg["model"] = json!(model);
+    cfg["port"] = json!(port);
+    cfg["context"] = json!(32768);
+    cfg["launch"] = json!({"gpuLayers":27,"kvK":"q8_0","kvV":"q4_0","extraArgs":["--temp","0.2"]});
+    cfg
+}
+#[tokio::test]
+async fn profile_roundtrip_history_conflict_and_portable_paths() {
+    let home = Sandbox::new();
+    let app = Arc::new(App::new(home.0.clone()).unwrap());
+    let mut cfg = config::defaults(&home.0);
+    cfg["server"] = json!(home.0.join("llama-server"));
+    cfg["model"] = json!(home.0.join("m.gguf"));
+    cfg["launch"] = json!({"kvK":"q8_0","kvV":"q4_0","gpuLayers":27,"extraArgs":["--temp","0.2"]});
+    let saved = app
+        .save_profile(&json!({"name":"Рабочий","cfg":cfg,"select":true}))
+        .await
+        .unwrap();
+    let mut changed = cfg.clone();
+    changed["threads"] = json!(3);
+    let updated=app.save_profile(&json!({"id":saved["id"],"name":"Рабочий","cfg":changed,"expectedUpdatedAt":saved["updatedAt"]})).await.unwrap();
+    assert_eq!(app.settings().unwrap()["threads"], 3);
+    assert!(
+        app.save_profile(
+            &json!({"id":saved["id"],"name":"Old","cfg":cfg,"expectedUpdatedAt":saved["updatedAt"]})
+        )
+        .await
+        .is_err()
+    );
+    app.post("profile-undo", json!({"id":saved["id"]}))
+        .await
+        .unwrap();
+    assert_eq!(app.settings().unwrap()["launch"], cfg["launch"]);
+    assert_ne!(updated["updatedAt"], saved["updatedAt"]);
+    let disk = config::read(app.data.join("custom-profiles.json")).unwrap();
+    assert!(
+        disk[0]["cfg"]["model"]
+            .as_str()
+            .unwrap()
+            .starts_with("$WORKBENCH_HOME")
+    );
+}
+#[tokio::test]
+async fn native_process_ownership_busy_guard_and_restart() {
+    let home = Sandbox::new();
+    let cfg = fixture(&home).await;
+    let app = Arc::new(App::new(home.0.clone()).unwrap());
+    app.save_settings(&cfg).unwrap();
+    let state = process::start(&app, &cfg, &CancellationToken::new())
+        .await
+        .unwrap();
+    assert_eq!(
+        process::owned(&app).unwrap()["process_id"],
+        state["process_id"]
+    );
+    std::fs::write(format!("{}.busy", config::text(&cfg, "model")), b"1").unwrap();
+    assert!(
+        app.post("stop", json!({}))
+            .await
+            .unwrap_err()
+            .to_string()
+            .starts_with("ACTIVE_REQUEST")
+    );
+    assert!(process::owned(&app).is_some());
+    assert_eq!(process::activity(&app).await["status"], "busy");
+    process::stop(&app).await.unwrap();
+    assert!(process::owned(&app).is_none());
+}
+#[tokio::test]
+async fn autotune_uses_server_requests_restores_constraints_and_starts_winner() {
+    let home = Sandbox::new();
+    let cfg = fixture(&home).await;
+    let app = Arc::new(App::new(home.0.clone()).unwrap());
+    app.save_settings(&cfg).unwrap();
+    let result = tune::run(
+        &app,
+        &json!({"memorySearch":false,"goal":"balanced","qualityPolicy":"preserve"}),
+        1,
+        &CancellationToken::new(),
+    )
+    .await
+    .unwrap();
+    let selected = app.settings().unwrap();
+    assert_eq!(selected["context"], 32768);
+    assert_eq!(selected["launch"]["gpuLayers"], 27);
+    assert_eq!(selected["launch"]["kvK"], "q8_0");
+    assert_eq!(selected["launch"]["kvV"], "q4_0");
+    assert_eq!(result["name"], "Исходные параметры");
+    assert!(
+        result["trials"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|t| t["ok"] == true)
+    );
+    assert!(process::owned(&app).is_some());
+    process::stop(&app).await.unwrap();
+}
+#[tokio::test]
+async fn cancelled_autotune_restores_running_server_without_selecting_profile() {
+    let home = Sandbox::new();
+    let cfg = fixture(&home).await;
+    let app = Arc::new(App::new(home.0.clone()).unwrap());
+    app.save_settings(&cfg).unwrap();
+    process::start(&app, &cfg, &CancellationToken::new())
+        .await
+        .unwrap();
+    let cancelled = CancellationToken::new();
+    cancelled.cancel();
+    assert!(
+        tune::run(&app, &json!({"memorySearch":false}), 2, &cancelled)
+            .await
+            .is_err()
+    );
+    assert!(process::owned(&app).is_some());
+    assert_eq!(app.settings().unwrap(), cfg);
+    process::stop(&app).await.unwrap();
+}
+#[tokio::test]
+async fn web_api_and_console_share_profiles_and_enforce_origin() {
+    let home = Sandbox::new();
+    let app = Arc::new(App::new(home.0.clone()).unwrap());
+    let app_for_web = app.clone();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    drop(listener);
+    let server = tokio::spawn(async move {
+        web::serve(app_for_web, "127.0.0.1".into(), port)
+            .await
+            .unwrap()
+    });
+    let http = reqwest::Client::new();
+    let base = format!("http://127.0.0.1:{port}");
+    for _ in 0..50 {
+        if http.get(format!("{base}/api/status")).send().await.is_ok() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    assert!(http.get(&base).send().await.unwrap().status().is_success());
+    assert_eq!(
+        http.post(format!("{base}/api/workbench/initialise"))
+            .header("Origin", "https://evil.example")
+            .json(&json!({}))
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        reqwest::StatusCode::FORBIDDEN
+    );
+    let cli = Arc::new(App::new(home.0.clone()).unwrap());
+    let cfg = json!({"server":"fake","model":"m.gguf","port":8080,"context":16384,"threads":4,"backend":"auto","profile":"universal","modelDirs":[]});
+    cli.post(
+        "profile-save",
+        json!({"name":"Через терминал","cfg":cfg,"select":true}),
+    )
+    .await
+    .unwrap();
+    let state: Value = http
+        .get(format!("{base}/api/workbench/state"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(state["profiles"][0]["name"], "Через терминал");
+    assert_eq!(state["runtime"], "rust");
+    app.shutdown.cancel();
+    tokio::time::timeout(std::time::Duration::from_secs(3), server)
+        .await
+        .unwrap()
+        .unwrap();
+}
+#[tokio::test]
+async fn range_download_is_exact_and_bad_hash_is_never_published() {
+    use axum::{
+        Router,
+        http::{HeaderMap, StatusCode},
+        response::IntoResponse,
+        routing::get,
+    };
+    let data = Arc::new(
+        (0..(17 * 1024 * 1024))
+            .map(|n| (n % 251) as u8)
+            .collect::<Vec<_>>(),
+    );
+    let fixture = data.clone();
+    let route = get(move |headers: HeaderMap| {
+        let data = fixture.clone();
+        async move {
+            let header = headers.get("range").unwrap().to_str().unwrap();
+            let (a, b) = header
+                .strip_prefix("bytes=")
+                .unwrap()
+                .split_once('-')
+                .unwrap();
+            let a = a.parse::<usize>().unwrap();
+            let b = b.parse::<usize>().unwrap();
+            (
+                StatusCode::PARTIAL_CONTENT,
+                [
+                    ("content-range", format!("bytes {a}-{b}/{}", data.len())),
+                    ("etag", "\"test-v1\"".into()),
+                ],
+                data[a..=b].to_vec(),
+            )
+                .into_response()
+        }
+    });
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let server = tokio::spawn(async move {
+        axum::serve(listener, Router::new().route("/file", route))
+            .await
+            .unwrap()
+    });
+    let home = Sandbox::new();
+    let app = Arc::new(App::new(home.0.clone()).unwrap());
+    let dest = home.0.join("model.gguf");
+    use sha2::{Digest, Sha256};
+    let hash = format!("{:x}", Sha256::digest(&*data));
+    download::fetch(
+        &app,
+        &format!("http://127.0.0.1:{port}/file"),
+        &dest,
+        data.len() as u64,
+        &hash,
+        0,
+        &CancellationToken::new(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(std::fs::read(&dest).unwrap(), *data);
+    let bad = home.0.join("bad.gguf");
+    assert!(
+        download::fetch(
+            &app,
+            &format!("http://127.0.0.1:{port}/file"),
+            &bad,
+            data.len() as u64,
+            &"0".repeat(64),
+            0,
+            &CancellationToken::new()
+        )
+        .await
+        .is_err()
+    );
+    assert!(!bad.exists());
+    server.abort();
+}

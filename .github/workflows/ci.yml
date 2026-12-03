@@ -1,4 +1,4 @@
-name: Test and release
+name: Rust checks and release
 on:
   push:
     branches: [main]
@@ -12,20 +12,37 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
-        node: [22, 24]
+        include:
+          - os: windows-latest
+            platform: windows-x86_64
+            binary: target/release/llama-workbench.exe
+          - os: ubuntu-22.04
+            platform: linux-x86_64
+            binary: target/release/llama-workbench
+          - os: ubuntu-24.04-arm
+            platform: linux-aarch64
+            binary: target/release/llama-workbench
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v5
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          node-version: ${{ matrix.node }}
-      - run: npm test
-      - name: Check Linux launch scripts
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - run: cargo build --release --locked --bin llama-workbench
+      - run: cargo run --locked --bin xtask -- package ${{ matrix.binary }} ${{ matrix.platform }}
+      - name: Validate Linux scripts
         if: runner.os == 'Linux'
-        run: bash -n install.sh register-command.sh llama.sh terminal.sh bin/llama-workbench
+        run: bash -n install.sh register-command.sh llama.sh terminal.sh bin/llama-workbench llama-launchers/*.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.platform }}
+          path: release/llama-workbench-${{ matrix.platform }}.*
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: test
@@ -34,25 +51,18 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
         with:
-          persist-credentials: false
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24
-      - name: Check version and repository URLs
+          path: release
+          merge-multiple: true
+      - name: Check release version
         env:
-          RELEASE_TAG: ${{ github.ref_name }}
-        run: node scripts/check-release.mjs
-      - run: npm run build:release
-      - name: Publish ready-to-run archives
+          TAG: ${{ github.ref_name }}
+        run: test "v$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)" = "$TAG"
+      - run: cat release/*.sha256 > release/SHA256SUMS
+      - name: Publish binaries
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ github.ref_name }}
-        run: >-
-          gh release create "$RELEASE_TAG"
-          release/llama-workbench.zip
-          release/llama-workbench.tar.gz
-          release/SHA256SUMS
-          --verify-tag --title "Llama Workbench $RELEASE_TAG"
-          --notes-file CHANGELOG.md
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" release/*.zip release/*.tar.gz release/SHA256SUMS --verify-tag --title "Llama Workbench $TAG" --notes-file CHANGELOG.md

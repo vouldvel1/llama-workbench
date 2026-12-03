@@ -1,2 +1,3 @@
 @echo off
-call "%~dp0..\LLAMA.cmd" --start --profile prefill
+"%~dp0..\llama-workbench.exe" --home "%~dp0.." start %*
+if errorlevel 1 pause

@@ -1,0 +1,408 @@
+use crate::{
+    app::App,
+    config::{self, num, text},
+};
+use anyhow::{Context, Result, bail};
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+    },
+    time::{Duration, Instant},
+};
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    task::JoinSet,
+};
+use tokio_util::sync::CancellationToken;
+const CHUNK: u64 = 16 * 1024 * 1024;
+pub fn repo_valid(repo: &str) -> bool {
+    let v = repo.split('/').collect::<Vec<_>>();
+    v.len() == 2
+        && v.iter().all(|s| {
+            !s.is_empty()
+                && !s.starts_with('.')
+                && s.bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
+        })
+}
+fn hf_request(app: &App, url: &str) -> reqwest::RequestBuilder {
+    let mut req = app.http.get(url);
+    if let Ok(token) = std::env::var("HF_TOKEN")
+        && reqwest::Url::parse(url).is_ok_and(|u| u.host_str() == Some("huggingface.co"))
+    {
+        req = req.bearer_auth(token);
+    }
+    req
+}
+pub async fn hf_files(app: &App, repo: &str) -> Result<Value> {
+    if !repo_valid(repo) {
+        bail!("Репозиторий: автор/название")
+    }
+    let url = format!("https://huggingface.co/api/models/{repo}?blobs=true");
+    let info: Value = hf_request(app, &url)
+        .timeout(Duration::from_secs(30))
+        .send()
+        .await?
+        .error_for_status()?
+        .json()
+        .await?;
+    let revision = text(&info, "sha");
+    if revision.is_empty() {
+        bail!("Не удалось закрепить ревизию модели")
+    }
+    let files=info["siblings"].as_array().context("Нет файлов репозитория")?.iter().filter(|v|text(v,"rfilename").to_lowercase().ends_with(".gguf")).map(|v|json!({"name":v["rfilename"],"size":v["lfs"]["size"].as_u64().or(v["size"].as_u64()),"sha256":v["lfs"]["sha256"],"revision":revision})).collect::<Vec<_>>();
+    Ok(json!(files))
+}
+pub fn hf_url(repo: &str, file: &str, revision: &str) -> Result<String> {
+    if !repo_valid(repo) || revision.is_empty() {
+        bail!("Некорректная модель")
+    }
+    let mut url = reqwest::Url::parse("https://huggingface.co/")?;
+    {
+        let mut p = url
+            .path_segments_mut()
+            .map_err(|_| anyhow::anyhow!("URL"))?;
+        for s in repo.split('/') {
+            p.push(s);
+        }
+        p.push("resolve").push(revision);
+        for s in file.split('/') {
+            if s == ".." || s == "." || s.is_empty() {
+                bail!("Неверный путь файла")
+            }
+            p.push(s);
+        }
+    }
+    Ok(url.into())
+}
+pub async fn hash(file: &Path) -> Result<String> {
+    let mut f = tokio::fs::File::open(file).await?;
+    let mut h = Sha256::new();
+    let mut b = vec![0; 1024 * 1024];
+    loop {
+        let n = f.read(&mut b).await?;
+        if n == 0 {
+            break;
+        }
+        h.update(&b[..n]);
+    }
+    Ok(format!("{:x}", h.finalize()))
+}
+async fn verify(file: &Path, size: u64, digest: &str) -> Result<()> {
+    if size > 0 && fs::metadata(file)?.len() != size {
+        bail!("Размер файла не совпадает")
+    }
+    if !digest.is_empty() && hash(file).await? != digest.to_lowercase() {
+        bail!("SHA256 не совпадает; файл не опубликован")
+    };
+    Ok(())
+}
+pub async fn fetch(
+    app: &Arc<App>,
+    url: &str,
+    dest: &Path,
+    size: u64,
+    digest: &str,
+    id: u64,
+    cancel: &CancellationToken,
+) -> Result<()> {
+    let u = reqwest::Url::parse(url)?;
+    if !["http", "https"].contains(&u.scheme())
+        || !u.username().is_empty()
+        || u.password().is_some()
+    {
+        bail!("Нужна HTTP(S)-ссылка без пароля")
+    }
+    if dest.exists() {
+        verify(dest, size, digest).await?;
+        return Ok(());
+    }
+    fs::create_dir_all(dest.parent().context("Нет папки загрузки")?)?;
+    let dir = PathBuf::from(format!("{}.parts", dest.display()));
+    fs::create_dir_all(&dir)?;
+    let metadata = json!({"url":url,"size":size,"sha256":digest,"chunk":CHUNK});
+    let metadata_file = dir.join("download.json");
+    if metadata_file.exists() && config::read(&metadata_file)? != metadata {
+        bail!(
+            "Сохранённая докачка относится к другому файлу. Переименуйте папку {}",
+            dir.display()
+        )
+    }
+    config::write(&metadata_file, &metadata)?;
+    let probe = hf_request(app, url)
+        .header("Range", "bytes=0-0")
+        .header("Accept-Encoding", "identity")
+        .timeout(Duration::from_secs(30))
+        .send()
+        .await?;
+    let ranges = probe.status() == reqwest::StatusCode::PARTIAL_CONTENT;
+    let total = if ranges {
+        probe
+            .headers()
+            .get("content-range")
+            .and_then(|v| v.to_str().ok())
+            .and_then(|s| s.rsplit('/').next())
+            .and_then(|s| s.parse::<u64>().ok())
+            .context("Нет полного размера Content-Range")?
+    } else {
+        probe.error_for_status_ref()?;
+        if size > 0 {
+            size
+        } else {
+            probe.content_length().unwrap_or(0)
+        }
+    };
+    if size > 0 && total > 0 && size != total {
+        bail!("Источник вернул другой размер файла")
+    };
+    let resolved_url = probe.url().to_string();
+    let etag = probe
+        .headers()
+        .get("etag")
+        .and_then(|h| h.to_str().ok())
+        .unwrap_or("")
+        .to_owned();
+    drop(probe);
+    let validator_file = dir.join("etag.json");
+    if let Ok(old) = config::read(&validator_file)
+        && !etag.is_empty()
+        && old != json!(etag)
+    {
+        bail!("Источник изменился; старая докачка не смешивается с новым файлом")
+    }
+    config::write(&validator_file, &json!(etag))?;
+    let received = Arc::new(AtomicU64::new(0));
+    let began = Instant::now();
+    let mut resumed = 0u64;
+    let mut queue = std::collections::VecDeque::new();
+    let count = if ranges { total.div_ceil(CHUNK) } else { 1 };
+    for i in 0..count {
+        let wanted = if ranges {
+            CHUNK.min(total - i * CHUNK)
+        } else {
+            total
+        };
+        let p = dir.join(format!("{i}.part"));
+        if wanted > 0 && fs::metadata(&p).is_ok_and(|m| m.len() == wanted) {
+            resumed += wanted
+        } else {
+            queue.push_back((i, wanted));
+        }
+    }
+    received.store(resumed, Ordering::Relaxed);
+    let mut tasks = JoinSet::new();
+    let mut error = None;
+    let mut tick = tokio::time::interval(Duration::from_millis(250));
+    loop {
+        if cancel.is_cancelled() {
+            tasks.abort_all();
+            while tasks.join_next().await.is_some() {}
+            bail!("Скачивание отменено; докачка сохранена")
+        }
+        let limit = {
+            let jobs = app.jobs.lock().await;
+            jobs.iter()
+                .find(|j| num(j, "id", 0) == id)
+                .map(|j| num(j, "connectionLimit", 8).clamp(1, 16) as usize)
+                .unwrap_or(8)
+        };
+        while tasks.len() < limit && !queue.is_empty() {
+            let (i, wanted) = queue.pop_front().unwrap();
+            let app = app.clone();
+            let url = resolved_url.clone();
+            let etag = etag.clone();
+            let p = dir.join(format!("{i}.part"));
+            let received = received.clone();
+            tasks.spawn(async move {
+                let tmp = p.with_extension("partial");
+                let mut last = None;
+                for attempt in 0..4 {
+                    let mut counted = 0u64;
+                    let mut req = hf_request(&app, &url)
+                        .header("Accept-Encoding", "identity")
+                        .timeout(Duration::from_secs(900));
+                    if ranges {
+                        req = req.header(
+                            "Range",
+                            format!("bytes={}-{}", i * CHUNK, i * CHUNK + wanted - 1),
+                        );
+                        if !etag.is_empty() {
+                            req = req.header("If-Range", &etag);
+                        }
+                    }
+                    let run = async {
+                        let mut r = req.send().await?;
+                        r.error_for_status_ref()?;
+                        if ranges
+                            && (r.status() != reqwest::StatusCode::PARTIAL_CONTENT
+                                || r.headers()
+                                    .get("content-range")
+                                    .and_then(|x| x.to_str().ok())
+                                    != Some(
+                                        format!(
+                                            "bytes {}-{}/{}",
+                                            i * CHUNK,
+                                            i * CHUNK + wanted - 1,
+                                            total
+                                        )
+                                        .as_str(),
+                                    ))
+                        {
+                            bail!("Источник проигнорировал диапазон")
+                        }
+                        let mut f = tokio::fs::File::create(&tmp).await?;
+                        let mut n = 0;
+                        while let Some(chunk) = r.chunk().await? {
+                            f.write_all(&chunk).await?;
+                            n += chunk.len() as u64;
+                            counted += chunk.len() as u64;
+                            received.fetch_add(chunk.len() as u64, Ordering::Relaxed);
+                            if wanted > 0 && n > wanted {
+                                bail!("Источник вернул лишние байты")
+                            }
+                        }
+                        f.flush().await?;
+                        if wanted > 0 && n != wanted {
+                            bail!("Неполный диапазон")
+                        };
+                        tokio::fs::rename(&tmp, &p).await?;
+                        Ok::<(), anyhow::Error>(())
+                    }
+                    .await;
+                    match run {
+                        Ok(()) => return Ok(()),
+                        Err(e) => {
+                            received.fetch_sub(counted, Ordering::Relaxed);
+                            last = Some(e)
+                        }
+                    }
+                    tokio::time::sleep(Duration::from_millis(300 * (attempt + 1))).await;
+                }
+                Err(last.unwrap())
+            });
+        }
+        if tasks.is_empty() && queue.is_empty() {
+            break;
+        }
+        tokio::select! {_ = cancel.cancelled()=>{},_ = tick.tick()=>{let n=received.load(Ordering::Relaxed);let speed=n.saturating_sub(resumed) as f64/began.elapsed().as_secs_f64().max(0.01);app.progress(id,json!({"file":dest.file_name().unwrap_or_default(),"received":n,"total":total,"percent":if total>0 {n as f64*100.0/total as f64}else{0.0},"speed":speed,"eta":if speed>0.0{Some(total.saturating_sub(n) as f64/speed)}else{None},"connections":limit,"engine":"rust"})).await;},r=tasks.join_next(),if !tasks.is_empty()=>{if let Some(r)=r{match r{Ok(Ok(()))=>{},Ok(Err(e))=>{error=Some(e);break},Err(e)=>{error=Some(e.into());break}}}}}
+    }
+    if let Some(e) = error {
+        tasks.abort_all();
+        while tasks.join_next().await.is_some() {}
+        return Err(e);
+    }
+    let assembled = PathBuf::from(format!("{}.partial", dest.display()));
+    let mut out = tokio::fs::File::create(&assembled).await?;
+    for i in 0..count {
+        if cancel.is_cancelled() {
+            bail!("Скачивание отменено; докачка сохранена")
+        }
+        let mut chunk = tokio::fs::File::open(dir.join(format!("{i}.part"))).await?;
+        tokio::io::copy(&mut chunk, &mut out).await?;
+    }
+    out.flush().await?;
+    drop(out);
+    verify(&assembled, total, digest).await?;
+    tokio::fs::rename(&assembled, dest).await?;
+    for i in 0..count {
+        let _ = fs::remove_file(dir.join(format!("{i}.part")));
+    }
+    let _ = fs::remove_file(metadata_file);
+    let _ = fs::remove_file(validator_file);
+    let _ = fs::remove_dir(&dir);
+    app.progress(id,json!({"file":dest.file_name().unwrap_or_default(),"received":total,"total":total,"percent":100,"speed":total.saturating_sub(resumed) as f64/began.elapsed().as_secs_f64().max(0.01),"eta":0,"connections":0})).await;
+    Ok(())
+}
+pub async fn model(
+    app: &Arc<App>,
+    body: &Value,
+    id: u64,
+    cancel: &CancellationToken,
+) -> Result<Value> {
+    let cfg = app.settings()?;
+    let repo = text(body, "repo");
+    let files = hf_files(app, repo).await?;
+    let selected = files
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["name"] == body["file"])
+        .context("GGUF не найден")?;
+    let name = text(selected, "name");
+    let re = regex::Regex::new(r"^(.*)-(\d{5})-of-(\d{5})\.gguf$")?;
+    let group = if let Some(c) = re.captures(name) {
+        let suffix = format!("-of-{}.gguf", &c[3]);
+        let prefix = format!("{}-", &c[1]);
+        let group = files
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|f| text(f, "name").starts_with(&prefix) && text(f, "name").ends_with(&suffix))
+            .collect::<Vec<_>>();
+        if group.len() != c[3].parse::<usize>()? {
+            bail!("Не все части GGUF найдены")
+        }
+        group
+    } else {
+        vec![selected]
+    };
+    let dir = PathBuf::from(text(&cfg, "downloadDir")).join(repo.replace('/', "--"));
+    {
+        let mut jobs = app.jobs.lock().await;
+        if let Some(j) = jobs.iter_mut().find(|j| num(j, "id", 0) == id) {
+            j["connectionLimit"] = json!(num(body, "connections", 8).clamp(1, 16));
+        }
+    }
+    for f in group {
+        let name = text(f, "name");
+        let base = Path::new(name).file_name().context("Неверное имя")?;
+        app.log(id, format!("Скачивание {name}")).await;
+        fetch(
+            app,
+            &hf_url(repo, name, text(f, "revision"))?,
+            &dir.join(base),
+            num(f, "size", 0),
+            text(f, "sha256"),
+            id,
+            cancel,
+        )
+        .await?;
+    }
+    let _g = app.config_lock.lock().await;
+    let mut cfg = app.settings()?;
+    let p = json!(cfg["downloadDir"]);
+    if !cfg["modelDirs"].as_array().unwrap().contains(&p) {
+        cfg["modelDirs"].as_array_mut().unwrap().push(p)
+    }
+    app.save_settings(&cfg)?;
+    Ok(json!({"directory":dir}))
+}
+pub async fn catalog(app: &App) -> Result<Value> {
+    let data: Value = app
+        .http
+        .get("https://huggingface.co/api/models?author=prismml&search=Bonsai&limit=1000")
+        .send()
+        .await?
+        .error_for_status()?
+        .json()
+        .await?;
+    let mut catalog = config::read(app.home.join("llama-manager/bonsai-catalog.json"))
+        .unwrap_or(json!({"models":[]}));
+    let list = catalog["models"]
+        .as_array_mut()
+        .context("Каталог повреждён")?;
+    for model in data.as_array().context("Нет моделей")? {
+        let repo = text(model, "id");
+        if !repo.is_empty() && !list.iter().any(|m| m["id"] == repo) {
+            list.push(json!({"id":repo,"name":repo,"files":[],"official":true,"uncensored":repo.to_lowercase().contains("uncensored")}));
+        }
+    }
+    let count = list.len();
+    config::write(app.home.join("llama-manager/bonsai-catalog.json"), &catalog)?;
+    Ok(json!({"repositories":count}))
+}

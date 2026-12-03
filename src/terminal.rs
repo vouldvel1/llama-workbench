@@ -1,0 +1,722 @@
+use crate::{
+    app::App,
+    config::{self, num, text},
+    monitor, process,
+};
+use anyhow::{Context, Result, bail};
+use crossterm::{
+    cursor,
+    event::{self, Event, KeyCode, KeyEventKind},
+    execute,
+    terminal::{self},
+};
+use serde_json::{Value, json};
+use std::{
+    io::{self, IsTerminal, Write},
+    path::Path,
+    sync::Arc,
+    time::Duration,
+};
+struct Raw;
+impl Raw {
+    fn new() -> Result<Self> {
+        terminal::enable_raw_mode()?;
+        execute!(io::stdout(), cursor::Hide)?;
+        Ok(Self)
+    }
+}
+impl Drop for Raw {
+    fn drop(&mut self) {
+        let _ = terminal::disable_raw_mode();
+        let _ = execute!(io::stdout(), cursor::Show);
+    }
+}
+fn title(s: &str) {
+    print!(
+        "\x1b[2J\x1b[H\x1b[38;2;181;200;220mLLAMA WORKBENCH\x1b[0m  /  {s}\r\n\x1b[38;2;92;108;124m{}\x1b[0m\r\n\r\n",
+        "─".repeat(65)
+    );
+}
+fn menu(title_text: &str, items: &[String]) -> Result<Option<usize>> {
+    if !io::stdin().is_terminal() {
+        bail!("Для меню нужен терминал. Используйте --help или api для автоматизации.")
+    }
+    let _raw = Raw::new()?;
+    let mut selected = 0;
+    loop {
+        title(title_text);
+        for (i, item) in items.iter().enumerate() {
+            if selected == i {
+                print!("\x1b[48;2;32;45;57m\x1b[38;2;218;228;238m › {item:<58}\x1b[0m\r\n")
+            } else {
+                print!("   {item}\r\n")
+            }
+        }
+        print!("\r\n\x1b[38;2;128;146;163m↑ ↓ выбор   Enter открыть   Esc назад\x1b[0m");
+        io::stdout().flush()?;
+        if let Event::Key(key) = event::read()? {
+            if key.kind == KeyEventKind::Release {
+                continue;
+            }
+            match key.code {
+                KeyCode::Up => selected = selected.checked_sub(1).unwrap_or(items.len() - 1),
+                KeyCode::Down => selected = (selected + 1) % items.len(),
+                KeyCode::Enter => return Ok(Some(selected)),
+                KeyCode::Esc => return Ok(None),
+                KeyCode::Char('c') if key.modifiers.contains(event::KeyModifiers::CONTROL) => {
+                    return Ok(None);
+                }
+                _ => {}
+            }
+        }
+    }
+}
+fn ask(label: &str, default: &str) -> Result<String> {
+    print!("{label}\nПо умолчанию: {default}\n› ");
+    io::stdout().flush()?;
+    let mut line = String::new();
+    io::stdin().read_line(&mut line)?;
+    let s = line.trim();
+    Ok(if s.is_empty() {
+        default.to_owned()
+    } else {
+        s.into()
+    })
+}
+fn pause() {
+    println!("\nEnter — продолжить");
+    let _ = io::stdin().read_line(&mut String::new());
+}
+fn edit_json(app: &App, label: &str, value: &Value) -> Result<Value> {
+    let dir = app.data.join("drafts");
+    std::fs::create_dir_all(&dir)?;
+    let file = dir.join(format!("{}-{}.json", label, config::now()));
+    config::write(&file, value)?;
+    let editor = std::env::var("VISUAL")
+        .or_else(|_| std::env::var("EDITOR"))
+        .unwrap_or_else(|_| {
+            if cfg!(windows) {
+                "notepad.exe".into()
+            } else {
+                "nano".into()
+            }
+        });
+    let status = std::process::Command::new(editor).arg(&file).status()?;
+    if !status.success() {
+        bail!("Редактор завершился с ошибкой")
+    }
+    config::read(file)
+}
+pub async fn result(app: Arc<App>, value: Value) -> Result<()> {
+    if let Some(id) = value["job"].as_u64() {
+        let live = io::stdin().is_terminal() && io::stdout().is_terminal();
+        let _raw = if live { Some(Raw::new()?) } else { None };
+        let mut printed = 0;
+        let mut previous = 0;
+        loop {
+            let state = app.get("state", &Default::default()).await?;
+            let Some(job) = state["jobs"]
+                .as_array()
+                .and_then(|j| j.iter().find(|j| num(j, "id", 0) == id))
+            else {
+                bail!("Задача не найдена")
+            };
+            if let Some(messages) = job["messages"].as_array() {
+                for line in messages
+                    .iter()
+                    .skip(if live { messages.len() } else { printed })
+                {
+                    println!("{}", line.as_str().unwrap_or(""));
+                }
+                printed = messages.len();
+            }
+            let p = &job["progress"];
+            let n = num(p, "received", 0);
+            if n != previous || job["status"] != "running" {
+                previous = n;
+                if !p.is_null() && !live {
+                    println!(
+                        "{} · {:.1}% · {} / {} · {}/с · осталось {} c · соединений {}",
+                        text(p, "file"),
+                        p["percent"].as_f64().unwrap_or(0.0),
+                        bytes(n as f64),
+                        bytes(num(p, "total", 0) as f64),
+                        bytes(p["speed"].as_f64().unwrap_or(0.0)),
+                        p["eta"].as_f64().unwrap_or(0.0) as u64,
+                        num(p, "connections", 0)
+                    );
+                }
+            }
+            if live {
+                title("Ход операции");
+                print!("{} · {}\r\n\r\n", text(job, "kind"), text(job, "status"));
+                if !p.is_null() {
+                    let percent = p["percent"].as_f64().unwrap_or(0.0).clamp(0.0, 100.0);
+                    let filled = (percent * 0.4) as usize;
+                    print!(
+                        "{}\r\n[{}{}] {:5.1}%\r\n{} · {}\r\nОсталось: {} · соединений {}\r\n\r\n",
+                        text(p, "file"),
+                        "━".repeat(filled),
+                        "─".repeat(40 - filled),
+                        percent,
+                        text(p, "sizeText"),
+                        text(p, "speedText"),
+                        text(p, "etaText"),
+                        num(p, "connections", 0)
+                    );
+                }
+                if let Some(messages) = job["messages"].as_array() {
+                    for line in messages.iter().skip(messages.len().saturating_sub(8)) {
+                        print!("{}\r\n", line.as_str().unwrap_or(""));
+                    }
+                }
+                print!("\r\nc / Esc — отменить; + / − — соединения\r\n");
+                io::stdout().flush()?;
+            }
+            if job["status"] != "running" {
+                if job["status"] == "error" {
+                    bail!("{}", text(job, "error"))
+                }
+                drop(_raw);
+                println!("{}", serde_json::to_string_pretty(&job["result"])?);
+                return Ok(());
+            }
+            if io::stdin().is_terminal()
+                && event::poll(Duration::ZERO)?
+                && let Event::Key(k) = event::read()?
+            {
+                if matches!(k.code, KeyCode::Esc | KeyCode::Char('c')) && job["cancellable"] == true
+                {
+                    app.post("cancel", json!({"id":id})).await?;
+                }
+                if text(job, "kind") == "download" {
+                    let limit = num(job, "connectionLimit", 8);
+                    let next = match k.code {
+                        KeyCode::Char('+') => Some((limit + 1).min(16)),
+                        KeyCode::Char('-') => Some(limit.saturating_sub(1).max(1)),
+                        _ => None,
+                    };
+                    if let Some(n) = next {
+                        app.post("download-connections", json!({"id":id,"connections":n}))
+                            .await?;
+                    }
+                }
+            }
+            tokio::time::sleep(Duration::from_millis(500)).await;
+        }
+    } else {
+        println!("{}", serde_json::to_string_pretty(&value)?);
+        Ok(())
+    }
+}
+fn bytes(n: f64) -> String {
+    let mut n = n;
+    let mut unit = "Б";
+    for u in ["КиБ", "МиБ", "ГиБ", "ТиБ"] {
+        if n < 1024.0 {
+            break;
+        }
+        n /= 1024.0;
+        unit = u;
+    }
+    format!("{n:.2} {unit}")
+}
+fn edit_config(app: &App, cfg: &Value) -> Result<Value> {
+    let mut cfg = config::materialize(cfg);
+    let fields = [
+        ("server", "llama-server"),
+        ("model", "Модель GGUF"),
+        ("context", "Контекст · 0 = максимум модели"),
+        ("threads", "Потоки CPU"),
+        ("port", "Порт сервера"),
+        ("backend", "Ускорение"),
+        ("gpuLayers", "GPU-слои"),
+        ("parallel", "Параллельные слоты"),
+        ("batch", "Batch"),
+        ("ub", "Microbatch"),
+        ("fa", "Flash Attention"),
+        ("kvK", "Тип кэша K"),
+        ("kvV", "Тип кэша V"),
+    ];
+    loop {
+        let mut items = fields
+            .iter()
+            .map(|(key, label)| {
+                let value =
+                    if ["gpuLayers", "parallel", "batch", "ub", "fa", "kvK", "kvV"].contains(key) {
+                        &cfg["launch"][*key]
+                    } else {
+                        &cfg[*key]
+                    };
+                format!(
+                    "{label}: {}",
+                    value
+                        .as_str()
+                        .map(str::to_owned)
+                        .unwrap_or_else(|| value.to_string())
+                )
+            })
+            .collect::<Vec<_>>();
+        items.extend(
+            [
+                "Любые аргументы · добавить, отключить, удалить",
+                "Переменные ускорителя",
+                "Все настройки JSON",
+                "Готово",
+            ]
+            .map(str::to_owned),
+        );
+        let Some(i) = menu("Параметры профиля", &items)? else {
+            return Ok(cfg);
+        };
+        if i == fields.len() + 3 {
+            return Ok(cfg);
+        }
+        if i < fields.len() {
+            let (key, label) = fields[i];
+            if key == "backend" {
+                let values = ["auto", "vulkan", "cuda", "hip", "cpu"];
+                if let Some(i) = menu(label, &values.map(str::to_owned))? {
+                    cfg[key] = json!(values[i]);
+                }
+                continue;
+            }
+            let material = config::materialize(&cfg);
+            let old = if ["model", "server", "context", "threads", "port"].contains(&key) {
+                &material[key]
+            } else {
+                &material["launch"][key]
+            };
+            let input = ask(
+                label,
+                &old.as_str()
+                    .map(str::to_owned)
+                    .unwrap_or_else(|| old.to_string()),
+            )?;
+            let value = if [
+                "context",
+                "threads",
+                "port",
+                "gpuLayers",
+                "parallel",
+                "batch",
+                "ub",
+            ]
+            .contains(&key)
+            {
+                json!(input.parse::<u64>()?)
+            } else {
+                json!(input)
+            };
+            if key == "server" {
+                cfg[key] = value
+            } else {
+                cfg = config::change(&cfg, &json!({key:value}))?;
+            }
+            continue;
+        }
+        if i == fields.len() + 1 {
+            cfg["launch"]["env"] = edit_json(app, "environment", &cfg["launch"]["env"])?;
+            continue;
+        }
+        if i == fields.len() + 2 {
+            cfg = edit_json(app, "config", &cfg)?;
+            continue;
+        }
+        if !cfg["launch"]["argsOverride"].is_array() {
+            let p = config::plan(&cfg)?;
+            cfg["launch"]["argsOverride"] = json!(p.args);
+            cfg = config::synchronize(&cfg)?;
+        }
+        loop {
+            let mut rows = cfg["launch"]["argRows"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default();
+            let mut labels = vec!["Добавить параметр".to_owned(), "Готово".to_owned()];
+            labels.extend(rows.iter().map(|r| {
+                format!(
+                    "{} {} {}",
+                    if r["enabled"] == false { "○" } else { "●" },
+                    text(r, "key"),
+                    text(r, "value")
+                )
+            }));
+            let Some(i) = menu("Аргументы запуска", &labels)? else {
+                break;
+            };
+            if i == 1 {
+                break;
+            }
+            if i == 0 {
+                let key = ask("Имя параметра, например --temp", "")?;
+                let value = ask("Значение · пусто для флага", "")?;
+                if !key.starts_with('-') || key.contains(char::is_whitespace) {
+                    bail!("Имя флага должно начинаться с - и не содержать пробелов")
+                }
+                rows.push(json!({"key":key,"value":value,"enabled":true}));
+            } else {
+                let index = i - 2;
+                let Some(action) = menu(
+                    text(&rows[index], "key"),
+                    &["Изменить значение", "Включить / выключить", "Удалить"].map(str::to_owned),
+                )?
+                else {
+                    continue;
+                };
+                match action {
+                    0 => {
+                        rows[index]["value"] = json!(ask("Значение", text(&rows[index], "value"))?)
+                    }
+                    1 => rows[index]["enabled"] = json!(rows[index]["enabled"] == false),
+                    _ => {
+                        rows.remove(index);
+                    }
+                }
+            }
+            let args = rows
+                .iter()
+                .filter(|r| r["enabled"] != false)
+                .flat_map(|r| {
+                    let mut args = vec![json!(text(r, "key"))];
+                    if !text(r, "value").is_empty() {
+                        args.push(json!(text(r, "value")))
+                    }
+                    args
+                })
+                .collect::<Vec<_>>();
+            cfg["launch"]["argRows"] = json!(rows);
+            cfg["launch"]["argsOverride"] = json!(args);
+            cfg = config::synchronize(&cfg)?;
+        }
+    }
+}
+pub async fn logs(app: &App, follow: bool) -> Result<()> {
+    let mut version = 0;
+    loop {
+        let log = app.get("logs", &Default::default()).await?;
+        let v = num(&log, "version", 0);
+        if v != version || version == 0 {
+            let raw = text(&log, "text");
+            let delta = v.saturating_sub(version) as usize;
+            print!(
+                "{}",
+                if version > 0 {
+                    raw.get(raw.len().saturating_sub(delta)..).unwrap_or(raw)
+                } else {
+                    raw
+                }
+            );
+            io::stdout().flush()?;
+            version = v;
+        }
+        if !follow {
+            return Ok(());
+        }
+        tokio::select! {_ = tokio::signal::ctrl_c()=>return Ok(()),_=tokio::time::sleep(Duration::from_millis(500))=>{}}
+    }
+}
+async fn execute(app: Arc<App>, route: &str, body: Value) -> Result<()> {
+    let result = app.post(route, body).await?;
+    result_wait(app, result).await
+}
+async fn result_wait(app: Arc<App>, v: Value) -> Result<()> {
+    result(app, v).await
+}
+async fn profiles(app: Arc<App>) -> Result<()> {
+    let state = app.get("state", &Default::default()).await?;
+    let mut items = vec![
+        "Создать профиль из текущего конфига".into(),
+        "Изменить все параметры и произвольные аргументы".into(),
+        "Импорт профиля JSON".into(),
+    ];
+    let profiles = state["profiles"].as_array().cloned().unwrap_or_default();
+    items.extend(profiles.iter().map(|p| {
+        format!(
+            "{}{}",
+            if p["id"] == state["cfg"]["selectedProfileId"] {
+                "● "
+            } else {
+                "  "
+            },
+            text(p, "name")
+        )
+    }));
+    let Some(i) = menu("Профили и параметры", &items)? else {
+        return Ok(());
+    };
+    if i < 2 {
+        let cfg = edit_config(&app, &state["cfg"])?;
+        let name = ask("Название профиля", "Мой запуск")?;
+        execute(
+            app,
+            "profile-save",
+            json!({"name":name,"cfg":cfg,"select":true}),
+        )
+        .await
+    } else if i == 2 {
+        let path = ask("Путь к профилю JSON", "")?;
+        let b = config::read(config::clean(&app.home, &path))?;
+        execute(
+            app,
+            "profile-save",
+            json!({"name":b["name"],"cfg":b["cfg"],"select":true}),
+        )
+        .await
+    } else {
+        let p = &profiles[i - 3];
+        let Some(action) = menu(
+            text(p, "name"),
+            &[
+                "Выбрать для следующего запуска",
+                "Изменить",
+                "Копировать",
+                "Переименовать",
+                "Отменить последнее изменение",
+                "Экспорт",
+                "Удалить",
+            ]
+            .map(str::to_owned),
+        )?
+        else {
+            return Ok(());
+        };
+        match action {
+            0 => execute(app, "profile-select", json!({"id":p["id"]})).await,
+            1..=3 => {
+                let cfg = if action == 1 {
+                    edit_config(&app, &p["cfg"])?
+                } else {
+                    p["cfg"].clone()
+                };
+                let name = ask("Название", text(p, "name"))?;
+                execute(app,"profile-save",json!({"id":if action==2{Value::Null}else{p["id"].clone()},"name":name,"cfg":cfg,"expectedUpdatedAt":if action==2{Value::Null}else{p["updatedAt"].clone()},"select":false})).await
+            }
+            4 => execute(app, "profile-undo", json!({"id":p["id"]})).await,
+            5 => {
+                let file = ask("Файл экспорта", "profile.json")?;
+                config::write(
+                    config::clean(&app.home, &file),
+                    &config::portable(
+                        &json!({"version":2,"name":p["name"],"cfg":p["cfg"]}),
+                        &app.home,
+                        true,
+                    ),
+                )
+            }
+            _ => {
+                let yes = ask("Удалить профиль? y/N", "n")?;
+                if yes == "y" {
+                    execute(app, "profile-delete", json!({"id":p["id"]})).await
+                } else {
+                    Ok(())
+                }
+            }
+        }
+    }
+}
+async fn models(app: Arc<App>) -> Result<()> {
+    let all = app.get("models", &Default::default()).await?;
+    let local = all["local"].as_array().cloned().unwrap_or_default();
+    let mut items = vec![
+        "Скачать GGUF с Hugging Face".into(),
+        "Готовый каталог Bonsai / Uncensored".into(),
+        "Добавить папку моделей".into(),
+    ];
+    items.extend(
+        local
+            .iter()
+            .map(|f| format!("{} · {}", text(f, "name"), bytes(num(f, "size", 0) as f64))),
+    );
+    let Some(i) = menu("Модели", &items)? else {
+        return Ok(());
+    };
+    if i == 2 {
+        let dir = ask("Папка с GGUF", "")?;
+        return execute(app, "add-folder", json!({"directory":dir})).await;
+    }
+    if i >= 3 {
+        return execute(app, "select-model", json!({"file":local[i-3]["file"]})).await;
+    }
+    let repo = if i == 1 {
+        let list = all["catalog"]["models"]
+            .as_array()
+            .context("Нет каталога")?;
+        let items = list
+            .iter()
+            .map(|m| text(m, "id").to_owned())
+            .collect::<Vec<_>>();
+        let Some(i) = menu("Bonsai · репозиторий", &items)? else {
+            return Ok(());
+        };
+        items[i].clone()
+    } else {
+        ask("Репозиторий Hugging Face · автор/название", "")?
+    };
+    let q = std::collections::HashMap::from([("repo".into(), repo.clone())]);
+    let result = app.get("files", &q).await?;
+    let files = result["files"].as_array().context("Нет GGUF")?;
+    if files.is_empty() {
+        bail!("В репозитории нет GGUF")
+    }
+    let items = files
+        .iter()
+        .map(|f| format!("{} · {}", text(f, "name"), bytes(num(f, "size", 0) as f64)))
+        .collect::<Vec<_>>();
+    let Some(i) = menu("Скачать GGUF", &items)? else {
+        return Ok(());
+    };
+    execute(app,"download",json!({"repo":repo,"file":files[i]["name"],"connections":ask("Соединения 1–16","8")?.parse::<u64>()?})).await
+}
+async fn setup(app: Arc<App>) -> Result<()> {
+    let Some(target) = menu(
+        "Установка",
+        &[
+            "llama.cpp",
+            "OpenCode CLI",
+            "Подключить установленную программу",
+            "Использовать установленную сборку",
+        ]
+        .map(str::to_owned),
+    )?
+    else {
+        return Ok(());
+    };
+    if target == 2 {
+        let file = ask("Путь к программе", "")?;
+        let name = ask("Программа: llama или opencode", "llama")?;
+        return execute(
+            app,
+            "register-existing",
+            json!({"file":file,"target":name,"backend":"auto"}),
+        )
+        .await;
+    }
+    if target == 3 {
+        let status = app.get("setup", &Default::default()).await?;
+        let list = status["installations"]
+            .as_array()
+            .context("Нет установок")?;
+        if list.is_empty() {
+            bail!("Установок пока нет")
+        }
+        let labels = list
+            .iter()
+            .map(|i| format!("{} · {}", text(i, "target"), text(i, "executable")))
+            .collect::<Vec<_>>();
+        if let Some(i) = menu("Выбор сборки", &labels)? {
+            let draft = app
+                .post("use-installation", json!({"id":list[i]["id"]}))
+                .await?;
+            if draft["client"] != true {
+                let name = ask("Название профиля сборки", "Новая сборка")?;
+                execute(
+                    app,
+                    "profile-save",
+                    json!({"name":name,"cfg":draft["cfg"],"select":true}),
+                )
+                .await?;
+            }
+        }
+        return Ok(());
+    }
+    let backends = ["auto", "vulkan", "cuda", "hip", "cpu"];
+    let Some(backend) = menu("Ускорение", &backends.map(str::to_owned))? else {
+        return Ok(());
+    };
+    let sources = ["auto", "prism", "upstream", "custom"];
+    let Some(source) = menu("Источник", &sources.map(str::to_owned))? else {
+        return Ok(());
+    };
+    let mut b = json!({"target":if target==0{"llama"}else{"opencode"},"backend":backends[backend],"source":sources[source],"method":if ask("Кастомная сборка из исходников? y/N","n")?=="y"{"source"}else{"prebuilt"}});
+    if sources[source] == "custom" {
+        b["repository"] = json!(ask("HTTPS-репозиторий", "")?);
+    }
+    if b["method"] == "source" {
+        b["ref"] = json!(ask("Ветка / тег / commit · пусто — основная", "")?);
+        b["cmakeArgs"] = json!(ask(
+            "CMake -Dпараметры · для нескольких откроется редактор",
+            ""
+        )?);
+        b = edit_json(&app, "build", &b)?;
+    }
+    let plan = app.post("install-plan", b).await?;
+    println!("{}", serde_json::to_string_pretty(&plan)?);
+    if plan["needsDependencies"] == true {
+        if ask("Установить указанные зависимости? y/N", "n")? == "y" {
+            execute(app, "install-dependencies", json!({"planId":plan["id"]})).await?;
+        }
+        bail!("Повторите проверку установки после зависимостей")
+    }
+    if ask("Установить по этому плану? y/N", "n")? == "y" {
+        execute(app, "install", json!({"planId":plan["id"]})).await?;
+    }
+    Ok(())
+}
+pub async fn run(app: Arc<App>, port: u16) -> Result<()> {
+    let _ = app.post("initialise", json!({})).await;
+    loop {
+        let state = app.get("state", &Default::default()).await?;
+        let running = state["running"] == true;
+        let site = config::read(app.data.join("site-state.json"))
+            .ok()
+            .is_some_and(|s| {
+                process::fingerprint(num(&s, "pid", 0) as u32)
+                    .is_some_and(|fp| process::matches(&s, &fp))
+            });
+        let items = vec![
+            if running {
+                "Остановить сервер"
+            } else {
+                "Запустить сервер"
+            }
+            .into(),
+            "Перезапустить сервер".into(),
+            "Модели · локальные и скачивание".into(),
+            "Профили и все параметры запуска".into(),
+            "Установка llama.cpp / OpenCode / зависимостей".into(),
+            "Автоподбор".into(),
+            "Монитор".into(),
+            "Журнал в реальном времени".into(),
+            "Конфиги OpenCode / Hermes / других клиентов".into(),
+            if site {
+                "Выключить сайт"
+            } else {
+                "Включить сайт"
+            }
+            .into(),
+            "Обновление Workbench".into(),
+            "Операция API · все возможности без сайта".into(),
+            "Выход".into(),
+        ];
+        let Some(i) = menu(
+            &format!(
+                "{} · {}",
+                if running {
+                    "Сервер запущен"
+                } else {
+                    "Сервер остановлен"
+                },
+                Path::new(text(&state["cfg"], "model"))
+                    .file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+            ),
+            &items,
+        )?
+        else {
+            return Ok(());
+        };
+        if i == 12 {
+            return Ok(());
+        }
+        let action=async{match i{0|1=>{let route=if i==1{"restart"}else if running{"stop"}else{"start"};let active=app.get("activity",&Default::default()).await?;let interrupt=if active["active"]==true{ask("Есть активный запрос. Прервать его? y/N","n")?=="y"}else{false};if active["active"]==true&&!interrupt{return Ok(())}execute(app.clone(),route,json!({"interrupt":interrupt})).await},2=>models(app.clone()).await,3=>profiles(app.clone()).await,4=>setup(app.clone()).await,5=>{let opts=edit_json(&app,"autotune",&json!({"goal":"balanced","extended":false,"memorySearch":true,"qualityPolicy":"preserve","modelVariants":[],"customTrials":[]}))?;execute(app.clone(),"autotune",opts).await},6=>{let m=monitor::start(app.clone());let _raw=Raw::new()?;loop{title("Монитор · Esc назад");let s=m.read().await.snapshot.clone();print!("{}\r\nСейчас: {}  Мин: {}  Макс: {} ток/с\r\nPrefill: {} ток/с\r\nКонтекст: {} / {}\r\nСтатус: {}\r\n",text(&s["model"],"name"),s["current"],s["minimum"],s["maximum"],s["prefill"],s["context"]["used"],s["context"]["capacity"],s["status"]);io::stdout().flush()?;if event::poll(Duration::from_millis(500))?&& let Event::Key(k)=event::read()?&& k.code==KeyCode::Esc{break}}Ok(())},7=>logs(&app,true).await,8=>{let opts=edit_json(&app,"client",&json!({"client":"opencode2","model":"local-model","baseURL":format!("http://127.0.0.1:{}/v1",num(&state["cfg"],"port",8080)),"context":num(&state["cfg"],"context",16384),"output":4096,"apiKey":"local"}))?;let preview=app.post("client-preview",opts.clone()).await?;println!("{}",text(&preview,"text"));if ask("Сохранить? y/N","n")?=="y"{execute(app.clone(),"client-save",opts).await?;}Ok(())},9=>{if site{process::stop_site(&app).await}else{let log=std::fs::OpenOptions::new().create(true).append(true).open(app.data.join("monitor.log"))?;let mut c=process::command(std::env::current_exe()?);c.args(["--home",&app.home.to_string_lossy(),"--port",&port.to_string(),"web"]).stdin(std::process::Stdio::null()).stdout(log.try_clone()?).stderr(log);app.release_home();c.spawn()?;tokio::time::sleep(Duration::from_secs(1)).await;println!("Сайт: http://127.0.0.1:{port}");Ok(())}},10=>{let info=app.get("updates",&Default::default()).await?;println!("{}",serde_json::to_string_pretty(&info)?);if ask("Обновить? y/N","n")?=="y"{execute(app.clone(),"update",json!({})).await?;}Ok(())},_=>{let route=ask("Операция API (GET без тела / POST с JSON)","state")?;if ask("POST с JSON? y/N","n")?=="y"{let b=edit_json(&app,"request",&json!({}))?;execute(app.clone(),&route,b).await}else{println!("{}",serde_json::to_string_pretty(&app.get(&route,&Default::default()).await?)?);Ok(())}}}}.await;
+        if let Err(e) = action {
+            println!("\nОшибка: {e}")
+        }
+        if app.shutdown.is_cancelled() {
+            return Ok(());
+        }
+        pause();
+    }
+}
