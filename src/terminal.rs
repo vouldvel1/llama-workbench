@@ -907,6 +907,154 @@ async fn setup(app: Arc<App>) -> Result<()> {
     }
     Ok(())
 }
+fn tune_menu_items(options: &Value) -> Vec<String> {
+    let goal = match text(options, "goal") {
+        "prefill" => "Обработка входа (prefill)",
+        "generation" => "Генерация ответа",
+        _ => "Полное время ответа",
+    };
+    let policy = match text(options, "qualityPolicy") {
+        "allow-kv" => "Можно менять KV; веса и GPU-слои сохранить",
+        "allow-all" => "Разрешены выбранные изменения весов, KV и GPU",
+        _ => "Сохранить веса, KV, GPU-слои и свои параметры",
+    };
+    vec![
+        format!("Цель: {goal}"),
+        format!(
+            "Тест: {}",
+            if options["extended"] == true {
+                "Расширенный · включая потоки CPU"
+            } else {
+                "Быстрый · batch и Flash Attention"
+            }
+        ),
+        format!(
+            "Проверять варианты KV и GPU: {}",
+            if options["memorySearch"] == true {
+                "да"
+            } else {
+                "нет"
+            }
+        ),
+        format!("Применение: {policy}"),
+        format!(
+            "Другие GGUF на диске: {} выбрано",
+            options["modelVariants"]
+                .as_array()
+                .map(Vec::len)
+                .unwrap_or(0)
+        ),
+        "Дополнительно · свои варианты параметров (JSON)".into(),
+        "Начать подбор · временно отключит сервер от клиентов".into(),
+        "Назад без запуска".into(),
+    ]
+}
+async fn autotune_menu(app: Arc<App>) -> Result<()> {
+    let mut options = json!({"goal":"balanced","extended":false,"memorySearch":true,"qualityPolicy":"preserve","modelVariants":[],"customTrials":[]});
+    loop {
+        let Some(choice) = menu(
+            "Автоподбор · параметры теста\nКонтекст сохраняется. Esc — назад без запуска.",
+            &tune_menu_items(&options),
+        )?
+        else {
+            return Ok(());
+        };
+        match choice {
+            0 => {
+                if let Some(i) = menu(
+                    "Что ускорять",
+                    &[
+                        "Полное время ответа".into(),
+                        "Генерацию ответа".into(),
+                        "Обработку входа (prefill)".into(),
+                    ],
+                )? {
+                    options["goal"] = json!(["balanced", "generation", "prefill"][i]);
+                }
+            }
+            1 => options["extended"] = json!(options["extended"] != true),
+            2 => options["memorySearch"] = json!(options["memorySearch"] != true),
+            3 => {
+                if let Some(i) = menu(
+                    "Что можно применить автоматически\nИзменения вне разрешений сохраняются отдельно на проверку.",
+                    &[
+                        "Сохранить веса GGUF, KV, GPU-слои и свои параметры".into(),
+                        "Разрешить смену KV; веса и GPU-слои сохранить".into(),
+                        "Разрешить выбранные изменения весов, KV, GPU и своих параметров".into(),
+                    ],
+                )? {
+                    options["qualityPolicy"] = json!(["preserve", "allow-kv", "allow-all"][i]);
+                }
+            }
+            4 => {
+                let models = app.get("models", &Default::default()).await?;
+                let files = models["local"].as_array().context("Нет списка GGUF")?;
+                loop {
+                    let chosen = options["modelVariants"].as_array().unwrap();
+                    let mut items = vec!["Готово".into()];
+                    items.extend(files.iter().map(|m| {
+                        format!(
+                            "[{}] {}",
+                            if chosen.contains(&m["file"]) {
+                                "x"
+                            } else {
+                                " "
+                            },
+                            text(m, "name")
+                        )
+                    }));
+                    let Some(i) = menu(
+                        "Другие квантизации тех же весов · до четырёх\nПроверяется архитектура; одинаковое обучение выбираешь сам.",
+                        &items,
+                    )?
+                    else {
+                        break;
+                    };
+                    if i == 0 {
+                        break;
+                    }
+                    let file = &files[i - 1]["file"];
+                    let chosen = options["modelVariants"].as_array_mut().unwrap();
+                    if let Some(index) = chosen.iter().position(|v| v == file) {
+                        chosen.remove(index);
+                    } else if chosen.len() < 4 {
+                        chosen.push(file.clone());
+                    }
+                }
+            }
+            5 => {
+                if let Some(0) = menu(
+                    "Дополнительные варианты · необязательно\nОткроется текстовый редактор JSON. Обычный подбор его не требует.",
+                    &["Открыть редактор своих вариантов".into(), "Назад".into()],
+                )? {
+                    let trials = edit_json(&app, "autotune-custom", &options["customTrials"])?;
+                    if !trials.is_array() {
+                        bail!("Нужен список вариантов параметров")
+                    }
+                    options["customTrials"] = trials;
+                }
+            }
+            6 => {
+                let activity = app.get("activity", &Default::default()).await?;
+                if activity["active"] == true {
+                    if menu(
+                        "Сервер обрабатывает запрос\nАвтоподбор прервёт его и временно займёт сервер.",
+                        &[
+                            "Назад без прерывания".into(),
+                            "Прервать запрос и начать подбор".into(),
+                        ],
+                    )? != Some(1)
+                    {
+                        continue;
+                    }
+                    options["interrupt"] = json!(true);
+                }
+                return execute(app, "autotune", options).await;
+            }
+            _ => return Ok(()),
+        }
+    }
+}
 pub async fn run(app: Arc<App>, port: u16) -> Result<()> {
     let _ = app.post("initialise", json!({})).await;
     loop {
@@ -949,7 +1097,7 @@ pub async fn run(app: Arc<App>, port: u16) -> Result<()> {
         if i == 12 {
             return Ok(());
         }
-        let action=async{match i{0|1=>{let route=if i==1{"restart"}else if running{"stop"}else{"start"};let active=app.get("activity",&Default::default()).await?;let interrupt=if active["active"]==true{ask("Есть активный запрос. Прервать его? y/N","n")?=="y"}else{false};if active["active"]==true&&!interrupt{return Ok(())}execute(app.clone(),route,json!({"interrupt":interrupt})).await},2=>models(app.clone()).await,3=>profiles(app.clone()).await,4=>setup(app.clone()).await,5=>{let opts=edit_json(&app,"autotune",&json!({"goal":"balanced","extended":false,"memorySearch":true,"qualityPolicy":"preserve","modelVariants":[],"customTrials":[]}))?;execute(app.clone(),"autotune",opts).await},6=>{let m=monitor::start(app.clone());let _raw=Raw::new()?;loop{title("Монитор · Esc назад");let s=m.read().await.snapshot.clone();print!("{}\r\nСейчас: {}  Мин: {}  Макс: {} ток/с\r\nPrefill: {} ток/с\r\nКонтекст: {} / {}\r\nСтатус: {}\r\n",text(&s["model"],"name"),s["current"],s["minimum"],s["maximum"],s["prefill"],s["context"]["used"],s["context"]["capacity"],s["status"]);io::stdout().flush()?;if event::poll(Duration::from_millis(500))?&& let Event::Key(k)=event::read()?&& k.code==KeyCode::Esc{break}}Ok(())},7=>logs(&app,true).await,8=>{let opts=edit_json(&app,"client",&json!({"client":"opencode2","model":"local-model","baseURL":format!("http://127.0.0.1:{}/v1",num(&state["cfg"],"port",8080)),"context":num(&state["cfg"],"context",16384),"output":4096,"apiKey":"local"}))?;let preview=app.post("client-preview",opts.clone()).await?;println!("{}",text(&preview,"text"));if ask("Сохранить? y/N","n")?=="y"{execute(app.clone(),"client-save",opts).await?;}Ok(())},9=>{if site{process::stop_site(&app).await}else{process::start_site(&app,"0.0.0.0",port).await}},10=>{let info=app.get("updates",&Default::default()).await?;println!("{}",serde_json::to_string_pretty(&info)?);if ask("Обновить? y/N","n")?=="y"{execute(app.clone(),"update",json!({})).await?;}Ok(())},_=>{let route=ask("Операция API (GET без тела / POST с JSON)","state")?;if ask("POST с JSON? y/N","n")?=="y"{let b=edit_json(&app,"request",&json!({}))?;execute(app.clone(),&route,b).await}else{println!("{}",serde_json::to_string_pretty(&app.get(&route,&Default::default()).await?)?);Ok(())}}}}.await;
+        let action=async{match i{0|1=>{let route=if i==1{"restart"}else if running{"stop"}else{"start"};let active=app.get("activity",&Default::default()).await?;let interrupt=if active["active"]==true{ask("Есть активный запрос. Прервать его? y/N","n")?=="y"}else{false};if active["active"]==true&&!interrupt{return Ok(())}execute(app.clone(),route,json!({"interrupt":interrupt})).await},2=>models(app.clone()).await,3=>profiles(app.clone()).await,4=>setup(app.clone()).await,5=>autotune_menu(app.clone()).await,6=>{let m=monitor::start(app.clone());let _raw=Raw::new()?;loop{title("Монитор · Esc назад");let s=m.read().await.snapshot.clone();print!("{}\r\nСейчас: {}  Мин: {}  Макс: {} ток/с\r\nPrefill: {} ток/с\r\nКонтекст: {} / {}\r\nСтатус: {}\r\n",text(&s["model"],"name"),s["current"],s["minimum"],s["maximum"],s["prefill"],s["context"]["used"],s["context"]["capacity"],s["status"]);io::stdout().flush()?;if event::poll(Duration::from_millis(500))?&& let Event::Key(k)=event::read()?&& k.code==KeyCode::Esc{break}}Ok(())},7=>logs(&app,true).await,8=>{let opts=edit_json(&app,"client",&json!({"client":"opencode2","model":"local-model","baseURL":format!("http://127.0.0.1:{}/v1",num(&state["cfg"],"port",8080)),"context":num(&state["cfg"],"context",16384),"output":4096,"apiKey":"local"}))?;let preview=app.post("client-preview",opts.clone()).await?;println!("{}",text(&preview,"text"));if ask("Сохранить? y/N","n")?=="y"{execute(app.clone(),"client-save",opts).await?;}Ok(())},9=>{if site{process::stop_site(&app).await}else{process::start_site(&app,"0.0.0.0",port).await}},10=>{let info=app.get("updates",&Default::default()).await?;println!("{}",serde_json::to_string_pretty(&info)?);if ask("Обновить? y/N","n")?=="y"{execute(app.clone(),"update",json!({})).await?;}Ok(())},_=>{let route=ask("Операция API (GET без тела / POST с JSON)","state")?;if ask("POST с JSON? y/N","n")?=="y"{let b=edit_json(&app,"request",&json!({}))?;execute(app.clone(),&route,b).await}else{println!("{}",serde_json::to_string_pretty(&app.get(&route,&Default::default()).await?)?);Ok(())}}}}.await;
         if let Err(e) = action {
             println!("\nОшибка: {e}");
             pause();
