@@ -394,7 +394,7 @@ pub async fn prepare(app: &App, b: &Value) -> Result<Value> {
         }
     }
     if !["vulkan", "cuda", "hip", "cpu"].contains(&text(&p, "backend"))
-        || !["prism", "upstream", "custom"].contains(&text(&p, "source"))
+        || !["prism", "upstream"].contains(&text(&p, "source"))
     {
         bail!("Неизвестный вариант установки")
     }
@@ -407,9 +407,7 @@ pub async fn prepare(app: &App, b: &Value) -> Result<Value> {
     } else {
         json!(config::clean(&app.home, text(b, "installDir")))
     };
-    p["method"] = json!(if target == "llama"
-        && (text(b, "method") == "source" || text(&p, "source") == "custom" || !cfg!(windows))
-    {
+    p["method"] = json!(if target == "llama" {
         "source"
     } else {
         "prebuilt"
@@ -421,10 +419,9 @@ pub async fn prepare(app: &App, b: &Value) -> Result<Value> {
     p["notes"] = json!([]);
     p["steps"] = json!(["Подготовка", "Скачивание", "Распаковка", "Проверка"]);
     if p["method"] == "source" {
-        p["build"] = build_options(b)?;
-        if p["source"] == "custom" && text(&p["build"], "repository").is_empty() {
-            bail!("Укажите HTTPS-репозиторий")
-        };
+        let mut options = b.clone();
+        options["repository"] = json!(source_repository(text(&p, "source"))?);
+        p["build"] = build_options(&options)?;
         let env = build_env(app).await?;
         let mut deps = dependency_plan(&system(), text(&p, "backend"), text(&p, "gpuVendor"));
         let mut missing = vec![];
@@ -526,12 +523,6 @@ pub async fn prepare(app: &App, b: &Value) -> Result<Value> {
         );
         p["steps"] = json!(["Зависимости", "Получение исходников", "Сборка", "Проверка"]);
         p["version"] = json!("Исходники выбранной ветки");
-    } else if target == "llama" {
-        let (release, assets) = release(app, text(&p, "source"), text(&p, "backend")).await?;
-        p["version"] = release["tag_name"].clone();
-        p["release"] = release;
-        p["files"] = json!(assets);
-        p["assets"] = p["files"].clone();
     } else {
         let os = if cfg!(windows) { "windows" } else { "linux" };
         let arch = if cfg!(target_arch = "aarch64") {
@@ -551,70 +542,12 @@ pub async fn prepare(app: &App, b: &Value) -> Result<Value> {
     app.plans.lock().await.insert(id, p.clone());
     Ok(p)
 }
-async fn release(app: &App, source: &str, backend: &str) -> Result<(Value, Vec<Value>)> {
-    let repo = if source == "prism" {
-        "PrismML-Eng/llama.cpp"
-    } else {
-        "ggml-org/llama.cpp"
-    };
-    let list: Value = app
-        .http
-        .get(format!(
-            "https://api.github.com/repos/{repo}/releases?per_page=20"
-        ))
-        .send()
-        .await?
-        .error_for_status()?
-        .json()
-        .await?;
-    let arch = if cfg!(target_arch = "aarch64") {
-        "arm64"
-    } else {
-        "x64"
-    };
-    for r in list.as_array().context("Нет выпусков")? {
-        if r["draft"] == true || r["prerelease"] == true {
-            continue;
-        }
-        let Some(assets) = r["assets"].as_array() else {
-            continue;
-        };
-        let selected = assets.iter().find(|a| {
-            let n = text(a, "name");
-            n.starts_with("llama-")
-                && n.contains("-bin-win-")
-                && n.ends_with(&format!("-{arch}.zip"))
-                && match backend {
-                    "cuda" => n.contains("-cuda-"),
-                    "hip" => n.contains("-hip-") || n.contains("-rocm-"),
-                    "vulkan" => n.contains("-vulkan-"),
-                    _ => {
-                        !n.contains("-cuda-")
-                            && !n.contains("-vulkan-")
-                            && !n.contains("-hip-")
-                            && !n.contains("-rocm-")
-                    }
-                }
-        });
-        if let Some(a) = selected {
-            let mut files = vec![a.clone()];
-            if backend == "cuda" {
-                let cuda = regex::Regex::new(r"-cuda-([\d.]+)-")?;
-                let version = cuda
-                    .captures(text(a, "name"))
-                    .context("Версия CUDA не найдена")?[1]
-                    .to_owned();
-                if let Some(runtime) = assets.iter().find(|f| {
-                    text(f, "name").starts_with("cudart-")
-                        && text(f, "name").ends_with(&format!("-win-cuda-{version}-{arch}.zip"))
-                }) {
-                    files.push(runtime.clone());
-                }
-            }
-            return Ok((r.clone(), files));
-        }
+fn source_repository(source: &str) -> Result<&'static str> {
+    match source {
+        "upstream" => Ok("https://github.com/ggml-org/llama.cpp.git"),
+        "prism" => Ok("https://github.com/PrismML-Eng/llama.cpp.git"),
+        _ => bail!("Выберите llama.cpp или PrismML"),
     }
-    bail!("Нет готовой сборки; выберите сборку из исходников")
 }
 async fn get_plan(app: &App, id: &str) -> Result<Value> {
     let plans = app.plans.lock().await;
@@ -736,7 +669,7 @@ pub async fn run(
         config::now()
     ));
     fs::create_dir_all(&dir)?;
-    let executable = if p["method"] == "source" {
+    let executable = if p["target"] == "llama" {
         build(app, &p, &dir, id).await?
     } else {
         for a in p["assets"].as_array().context("Нет файлов установки")? {
@@ -778,20 +711,8 @@ pub async fn run(
 }
 async fn build(app: &Arc<App>, p: &Value, dir: &Path, id: u64) -> Result<PathBuf> {
     let opts = &p["build"];
-    let source = text(p, "source");
     let backend = text(p, "backend");
-    let repo = if text(opts, "repository").is_empty() {
-        format!(
-            "https://github.com/{}/llama.cpp.git",
-            if source == "prism" {
-                "PrismML-Eng"
-            } else {
-                "ggml-org"
-            }
-        )
-    } else {
-        text(opts, "repository").to_owned()
-    };
+    let repo = source_repository(text(p, "source"))?.to_owned();
     let env = build_env(app).await?;
     let run = |exe: &str, args: Vec<String>| {
         let mut c = process::command(exe);

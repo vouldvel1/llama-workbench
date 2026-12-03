@@ -413,6 +413,9 @@ impl App {
                     json!({"local":local,"catalog":config::read(self.home.join("llama-manager/bonsai-catalog.json")).unwrap_or_else(|_|serde_json::from_str(include_str!("../llama-manager/bonsai-catalog.json")).unwrap())}),
                 )
             }
+            "search-models" => Ok(
+                json!({"models":download::search_models(self,query.get("q").map(String::as_str).unwrap_or("")).await?}),
+            ),
             "files" => Ok(
                 json!({"files":download::hf_files(self,query.get("repo").map(String::as_str).unwrap_or("")).await?}),
             ),
@@ -484,7 +487,13 @@ impl App {
             "profile-save" | "save-config" => {
                 let mut b = body;
                 if route == "save-config" {
-                    b["select"] = json!(true)
+                    b["select"] = json!(true);
+                    if text(&b, "id").is_empty() {
+                        b["id"] = self.settings()?["selectedProfileId"].clone();
+                    }
+                    if text(&b, "id").is_empty() {
+                        bail!("Сначала создайте профиль или выберите существующий")
+                    }
                 }
                 self.save_profile(&b).await
             }
@@ -517,7 +526,6 @@ impl App {
                         bail!("GGUF не найден")
                     }
                     cfg["model"] = json!(file);
-                    cfg["selectedProfileId"] = Value::Null;
                 } else if !file.is_dir() {
                     bail!("Папка не найдена")
                 }
@@ -550,8 +558,8 @@ impl App {
             }
             "download-connections" => {
                 let n = num(&body, "connections", 0);
-                if !(1..=16).contains(&n) {
-                    bail!("Соединения: 1–16")
+                if n == 0 {
+                    bail!("Укажите положительное число соединений")
                 }
                 let mut jobs = self.jobs.lock().await;
                 let j = jobs

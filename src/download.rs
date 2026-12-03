@@ -39,6 +39,31 @@ fn hf_request(app: &App, url: &str) -> reqwest::RequestBuilder {
     }
     req
 }
+pub async fn search_models(app: &App, query: &str) -> Result<Value> {
+    let mut url = reqwest::Url::parse("https://huggingface.co/api/models")?;
+    url.query_pairs_mut()
+        .append_pair("search", query.trim())
+        .append_pair("filter", "gguf")
+        .append_pair("sort", "downloads")
+        .append_pair("direction", "-1")
+        .append_pair("limit", "100");
+    let result: Value = hf_request(app, url.as_str())
+        .timeout(Duration::from_secs(30))
+        .send()
+        .await?
+        .error_for_status()?
+        .json()
+        .await?;
+    Ok(json!(
+        result
+            .as_array()
+            .context("HF вернул неверный список моделей")?
+            .iter()
+            .filter(|v| repo_valid(text(v, "id")))
+            .map(|v| json!({"id":v["id"],"downloads":v["downloads"]}))
+            .collect::<Vec<_>>()
+    ))
+}
 pub async fn hf_files(app: &App, repo: &str) -> Result<Value> {
     if !repo_valid(repo) {
         bail!("Репозиторий: автор/название")
@@ -208,7 +233,7 @@ pub async fn fetch(
             let jobs = app.jobs.lock().await;
             jobs.iter()
                 .find(|j| num(j, "id", 0) == id)
-                .map(|j| num(j, "connectionLimit", 8).clamp(1, 16) as usize)
+                .map(|j| num(j, "connectionLimit", 8).max(1) as usize)
                 .unwrap_or(8)
         };
         while tasks.len() < limit && !queue.is_empty() {
@@ -355,7 +380,7 @@ pub async fn model(
     {
         let mut jobs = app.jobs.lock().await;
         if let Some(j) = jobs.iter_mut().find(|j| num(j, "id", 0) == id) {
-            j["connectionLimit"] = json!(num(body, "connections", 8).clamp(1, 16));
+            j["connectionLimit"] = json!(num(body, "connections", 8).max(1));
         }
     }
     for f in group {
@@ -385,7 +410,7 @@ pub async fn model(
 pub async fn catalog(app: &App) -> Result<Value> {
     let data: Value = app
         .http
-        .get("https://huggingface.co/api/models?author=prismml&search=Bonsai&limit=1000")
+        .get("https://huggingface.co/api/models?author=prism-ml&search=Bonsai&limit=1000")
         .send()
         .await?
         .error_for_status()?

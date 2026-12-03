@@ -63,6 +63,8 @@ async fn profile_roundtrip_history_conflict_and_portable_paths() {
     changed["threads"] = json!(3);
     let updated=app.save_profile(&json!({"id":saved["id"],"name":"Рабочий","cfg":changed,"expectedUpdatedAt":saved["updatedAt"]})).await.unwrap();
     assert_eq!(app.settings().unwrap()["threads"], 3);
+    assert_eq!(app.profiles().as_array().unwrap().len(), 1);
+    assert_eq!(updated["id"], saved["id"]);
     assert!(
         app.save_profile(
             &json!({"id":saved["id"],"name":"Old","cfg":cfg,"expectedUpdatedAt":saved["updatedAt"]})
@@ -81,6 +83,74 @@ async fn profile_roundtrip_history_conflict_and_portable_paths() {
             .as_str()
             .unwrap()
             .starts_with("$WORKBENCH_HOME")
+    );
+}
+#[tokio::test]
+async fn editing_selected_model_and_config_keeps_the_profile_identity() {
+    let home = Sandbox::new();
+    let app = Arc::new(App::new(home.0.clone()).unwrap());
+    let mut cfg = config::defaults(&home.0);
+    cfg["server"] = json!("llama-server");
+    cfg["model"] = json!("old.gguf");
+    let saved = app
+        .save_profile(&json!({"name":"Мой профиль","cfg":cfg,"select":true}))
+        .await
+        .unwrap();
+    let model = home.0.join("new.gguf");
+    std::fs::write(&model, b"GGUF fixture").unwrap();
+    app.post("select-model", json!({"file":model}))
+        .await
+        .unwrap();
+    assert_eq!(app.settings().unwrap()["selectedProfileId"], saved["id"]);
+    let mut changed = app.settings().unwrap();
+    changed["threads"] = json!(3);
+    let updated = app
+        .post("save-config", json!({"name":"Мой профиль","cfg":changed}))
+        .await
+        .unwrap();
+    assert_eq!(updated["id"], saved["id"]);
+    assert_eq!(app.profiles().as_array().unwrap().len(), 1);
+    assert_eq!(app.settings().unwrap()["threads"], 3);
+}
+#[tokio::test]
+async fn llama_install_always_builds_locally_from_curated_sources() {
+    let home = Sandbox::new();
+    let app = App::new(home.0.clone()).unwrap();
+    for (source, owner) in [("upstream", "ggml-org"), ("prism", "PrismML-Eng")] {
+        let plan = crate::install::prepare(&app, &json!({"target":"llama","backend":"cpu","source":source,"method":"prebuilt","repository":"https://example.com/arbitrary.git"})).await.unwrap();
+        assert_eq!(plan["method"], "source");
+        assert_eq!(
+            plan["build"]["repository"],
+            format!("https://github.com/{owner}/llama.cpp.git")
+        );
+        assert!(plan["files"].as_array().unwrap().is_empty());
+        assert!(plan["assets"].is_null());
+    }
+    assert!(
+        crate::install::prepare(
+            &app,
+            &json!({"target":"llama","backend":"cpu","source":"custom"})
+        )
+        .await
+        .is_err()
+    );
+}
+#[tokio::test]
+async fn download_connections_accept_values_above_sixteen() {
+    let home = Sandbox::new();
+    let app = Arc::new(App::new(home.0.clone()).unwrap());
+    app.jobs
+        .lock()
+        .await
+        .push(json!({"id":123,"kind":"download","status":"running"}));
+    app.post("download-connections", json!({"id":123,"connections":128}))
+        .await
+        .unwrap();
+    assert_eq!(app.jobs.lock().await[0]["connectionLimit"], 128);
+    assert!(
+        app.post("download-connections", json!({"id":123,"connections":0}))
+            .await
+            .is_err()
     );
 }
 #[tokio::test]

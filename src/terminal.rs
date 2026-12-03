@@ -413,7 +413,7 @@ pub async fn result(app: Arc<App>, value: Value) -> Result<()> {
                 if text(job, "kind") == "download" {
                     let limit = num(job, "connectionLimit", 8);
                     let next = match k.code {
-                        KeyCode::Char('+') => Some((limit + 1).min(16)),
+                        KeyCode::Char('+') => Some(limit.saturating_add(1)),
                         KeyCode::Char('-') => Some(limit.saturating_sub(1).max(1)),
                         _ => None,
                     };
@@ -670,11 +670,21 @@ async fn profiles(app: Arc<App>) -> Result<()> {
         let Some(cfg) = edit_config(&app, &state["cfg"])? else {
             return Ok(());
         };
-        let name = ask("Название профиля", "Мой запуск")?;
+        let existing = if i == 1 {
+            profiles
+                .iter()
+                .find(|p| p["id"] == state["cfg"]["selectedProfileId"])
+        } else {
+            None
+        };
+        let name = ask(
+            "Название профиля",
+            existing.map(|p| text(p, "name")).unwrap_or("Мой запуск"),
+        )?;
         execute(
             app,
             "profile-save",
-            json!({"name":name,"cfg":cfg,"select":true}),
+            json!({"id":existing.map(|p|&p["id"]),"expectedUpdatedAt":existing.map(|p|&p["updatedAt"]),"name":name,"cfg":cfg,"select":true}),
         )
         .await
     } else if i == 2 {
@@ -777,7 +787,22 @@ async fn models(app: Arc<App>) -> Result<()> {
         };
         items[i].clone()
     } else {
-        ask("Репозиторий Hugging Face · автор/название", "")?
+        let query = ask("Название модели для поиска на Hugging Face", "")?;
+        let result = app
+            .get(
+                "search-models",
+                &std::collections::HashMap::from([("q".into(), query)]),
+            )
+            .await?;
+        let models = result["models"].as_array().context("Нет результатов")?;
+        let choices = models
+            .iter()
+            .map(|m| text(m, "id").to_owned())
+            .collect::<Vec<_>>();
+        let Some(i) = menu("GGUF · Hugging Face", &choices)? else {
+            return Ok(());
+        };
+        choices[i].clone()
     };
     let q = std::collections::HashMap::from([("repo".into(), repo.clone())]);
     let result = app.get("files", &q).await?;
@@ -792,7 +817,7 @@ async fn models(app: Arc<App>) -> Result<()> {
     let Some(i) = menu("Скачать GGUF", &items)? else {
         return Ok(());
     };
-    execute(app,"download",json!({"repo":repo,"file":files[i]["name"],"connections":ask("Соединения 1–16","8")?.parse::<u64>()?})).await
+    execute(app,"download",json!({"repo":repo,"file":files[i]["name"],"connections":ask("Соединения · любое положительное число","8")?.parse::<u64>()?})).await
 }
 async fn setup(app: Arc<App>) -> Result<()> {
     let Some(target) = menu(
@@ -850,20 +875,23 @@ async fn setup(app: Arc<App>) -> Result<()> {
     let Some(backend) = menu("Ускорение", &backends.map(str::to_owned))? else {
         return Ok(());
     };
-    let sources = ["auto", "prism", "upstream", "custom"];
-    let Some(source) = menu("Источник", &sources.map(str::to_owned))? else {
-        return Ok(());
+    let source = if target == 0 {
+        let Some(i) = menu(
+            "Исходники для сборки на этом ПК",
+            &["llama.cpp · ggml-org".into(), "PrismML · Bonsai".into()],
+        )?
+        else {
+            return Ok(());
+        };
+        ["upstream", "prism"][i]
+    } else {
+        "upstream"
     };
-    let mut b = json!({"target":if target==0{"llama"}else{"opencode"},"backend":backends[backend],"source":sources[source],"method":if ask("Кастомная сборка из исходников? y/N","n")?=="y"{"source"}else{"prebuilt"}});
-    if sources[source] == "custom" {
-        b["repository"] = json!(ask("HTTPS-репозиторий", "")?);
-    }
-    if b["method"] == "source" {
+    let mut b = json!({"target":if target==0{"llama"}else{"opencode"},"backend":backends[backend],"source":source,"method":"source"});
+    if target == 0 && ask("Настроить ветку и параметры CMake? y/N", "n")? == "y"
+    {
         b["ref"] = json!(ask("Ветка / тег / commit · пусто — основная", "")?);
-        b["cmakeArgs"] = json!(ask(
-            "CMake -Dпараметры · для нескольких откроется редактор",
-            ""
-        )?);
+        b["cmakeArgs"] = json!(ask("CMake -Dпараметр=значение · необязательно", "")?);
         b = edit_json(&app, "build", &b)?;
     }
     let plan = app.post("install-plan", b).await?;
