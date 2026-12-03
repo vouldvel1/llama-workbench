@@ -74,15 +74,15 @@ fn system_ram() -> u64 {
     }
     #[cfg(unix)]
     {
-        if let Ok(raw) = fs::read_to_string("/proc/meminfo") {
-            if let Some(line) = raw.lines().find(|l| l.starts_with("MemTotal:")) {
-                return line
-                    .split_whitespace()
-                    .nth(1)
-                    .and_then(|n| n.parse::<u64>().ok())
-                    .unwrap_or(0)
-                    * 1024;
-            }
+        if let Ok(raw) = fs::read_to_string("/proc/meminfo")
+            && let Some(line) = raw.lines().find(|l| l.starts_with("MemTotal:"))
+        {
+            return line
+                .split_whitespace()
+                .nth(1)
+                .and_then(|n| n.parse::<u64>().ok())
+                .unwrap_or(0)
+                * 1024;
         }
     }
     0

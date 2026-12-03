@@ -6,11 +6,13 @@ use tokio::process::Command;
 use tokio_util::sync::CancellationToken;
 
 pub fn command(exe: impl AsRef<std::ffi::OsStr>) -> Command {
-    let mut c = Command::new(exe);
+    let c = Command::new(exe);
     #[cfg(windows)]
-    {
+    let c = {
+        let mut c = c;
         c.creation_flags(0x08000000);
-    }
+        c
+    };
     c
 }
 pub async fn output(exe: &str, args: &[&str]) -> Result<String> {
