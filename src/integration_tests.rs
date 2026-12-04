@@ -48,6 +48,38 @@ async fn fixture(home: &Sandbox) -> Value {
     cfg
 }
 #[tokio::test]
+async fn router_profile_survives_save_edit_select_and_reload() {
+    let home = Sandbox::new();
+    let mut cfg = fixture(&home).await;
+    cfg["serverMode"] = json!("router");
+    cfg["routerDir"] = json!(home.0);
+    cfg["routerMax"] = json!(2);
+    let app = Arc::new(App::new(home.0.clone()).unwrap());
+    app.save_settings(&cfg).unwrap();
+    let p = app
+        .save_profile(&json!({"name":"Router","cfg":cfg,"select":true}))
+        .await
+        .unwrap();
+    for key in ["serverMode", "routerDir", "routerMax"] {
+        assert_eq!(p["cfg"][key], cfg[key]);
+    }
+    cfg["routerMax"] = json!(4);
+    app.save_profile(&json!({"id":p["id"],"name":"Router","cfg":cfg,"select":true}))
+        .await
+        .unwrap();
+    app.post("profile-select", json!({"id":p["id"]}))
+        .await
+        .unwrap();
+    let reloaded = App::new(home.0.clone()).unwrap().settings().unwrap();
+    assert_eq!(reloaded["serverMode"], "router");
+    assert_eq!(
+        std::fs::canonicalize(reloaded["routerDir"].as_str().unwrap()).unwrap(),
+        std::fs::canonicalize(cfg["routerDir"].as_str().unwrap()).unwrap()
+    );
+    assert_eq!(reloaded["routerMax"], 4);
+    assert_eq!(app.profiles().as_array().unwrap().len(), 1);
+}
+#[tokio::test]
 async fn profile_roundtrip_history_conflict_and_portable_paths() {
     let home = Sandbox::new();
     let app = Arc::new(App::new(home.0.clone()).unwrap());

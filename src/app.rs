@@ -94,6 +94,15 @@ impl App {
             &config::defaults(&self.home),
             &config::portable(&saved, &self.home, false),
         );
+        if !saved["routerDir"].is_string() || text(&cfg, "routerDir").is_empty() {
+            cfg["routerDir"] = cfg["downloadDir"].clone();
+        }
+        if !cfg["serverMode"].is_string() {
+            cfg["serverMode"] = json!("single");
+        }
+        if cfg["routerMax"].as_u64().is_none() {
+            cfg["routerMax"] = json!(1);
+        }
         if text(&cfg, "model").is_empty()
             && let Some(file) = config::model_files(&cfg["modelDirs"])
                 .into_iter()
@@ -128,6 +137,9 @@ impl App {
             "profile",
             "launch",
             "connectHost",
+            "serverMode",
+            "routerDir",
+            "routerMax",
         ] {
             if !cfg[k].is_null() {
                 v[k] = cfg[k].clone();
@@ -149,6 +161,9 @@ impl App {
             "launch",
             "modelDirs",
             "downloadDir",
+            "serverMode",
+            "routerDir",
+            "routerMax",
         ] {
             if input.get(key).is_some() {
                 cfg[key] = input[key].clone();

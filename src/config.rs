@@ -214,6 +214,19 @@ pub struct Plan {
 }
 pub fn materialize(cfg: &Value) -> Value {
     let mut c = cfg.clone();
+    if text(&c, "serverMode").is_empty() {
+        c["serverMode"] = json!("single");
+    }
+    if c["routerMax"].as_u64().is_none() {
+        c["routerMax"] = json!(1);
+    }
+    if text(&c, "routerDir").is_empty() {
+        c["routerDir"] = if !text(&c, "downloadDir").is_empty() {
+            c["downloadDir"].clone()
+        } else {
+            c["modelDirs"][0].clone()
+        };
+    }
     let preset = presets();
     let p = if preset[text(cfg, "profile")].is_object() {
         &preset[text(cfg, "profile")]

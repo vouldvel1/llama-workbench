@@ -665,14 +665,18 @@ pub async fn result(app: Arc<App>, value: Value) -> Result<()> {
                 previous = n;
                 if !p.is_null() && !live {
                     println!(
-                        "{} · {:.1}% · {} / {} · {}/с · осталось {} c · соединений {}",
+                        "{} · {:.1}% · {} / {} · {}/с · осталось {} c · {}",
                         text(p, "file"),
                         p["percent"].as_f64().unwrap_or(0.0),
                         bytes(n as f64),
                         bytes(num(p, "total", 0) as f64),
                         bytes(p["speed"].as_f64().unwrap_or(0.0)),
                         p["eta"].as_f64().unwrap_or(0.0) as u64,
-                        num(p, "connections", 0)
+                        if text(p, "engine") == "stream" {
+                            "Прямая загрузка".into()
+                        } else {
+                            format!("соединений {}", num(p, "connections", 0))
+                        }
                     );
                 }
             }
@@ -683,7 +687,7 @@ pub async fn result(app: Arc<App>, value: Value) -> Result<()> {
                     let percent = p["percent"].as_f64().unwrap_or(0.0).clamp(0.0, 100.0);
                     let filled = (percent * 0.4) as usize;
                     print!(
-                        "{}\r\n[{}{}] {:5.1}%\r\n{} · {}\r\nОсталось: {} · соединений {}\r\n\r\n",
+                        "{}\r\n[{}{}] {:5.1}%\r\n{} · {}\r\nОсталось: {} · {}\r\n\r\n",
                         text(p, "file"),
                         "━".repeat(filled),
                         "─".repeat(40 - filled),
@@ -691,7 +695,11 @@ pub async fn result(app: Arc<App>, value: Value) -> Result<()> {
                         text(p, "sizeText"),
                         text(p, "speedText"),
                         text(p, "etaText"),
-                        num(p, "connections", 0)
+                        if text(p, "engine") == "stream" {
+                            "Прямая загрузка".into()
+                        } else {
+                            format!("соединений {}", num(p, "connections", 0))
+                        }
                     );
                 }
                 if let Some(messages) = job["messages"].as_array() {
@@ -702,9 +710,7 @@ pub async fn result(app: Arc<App>, value: Value) -> Result<()> {
                 if job["cancellable"] == true {
                     print!("\r\nc / Esc — отменить\r\n");
                 }
-                if job["kind"] == "download" {
-                    print!("+ / − — число соединений\r\n");
-                }
+
                 if job["kind"] == "update" {
                     print!(
                         "После проверки файлов программа перезапустится. Модель продолжает работу.\r\n"
@@ -739,7 +745,7 @@ pub async fn result(app: Arc<App>, value: Value) -> Result<()> {
                 {
                     app.post("cancel", json!({"id":id})).await?;
                 }
-                if text(job, "kind") == "download" {
+                if text(job, "kind") == "download" && text(p, "engine") != "stream" {
                     let limit = num(job, "connectionLimit", 8);
                     let next = match k.code {
                         KeyCode::Char('+') => Some(limit.saturating_add(1)),
@@ -771,8 +777,8 @@ fn bytes(n: f64) -> String {
     }
     format!("{n:.2} {unit}")
 }
-fn edit_config(_app: &App, cfg: &Value) -> Result<Option<Value>> {
-    let mut cfg = config::materialize(cfg);
+fn edit_config(app: &App, cfg: &Value) -> Result<Option<Value>> {
+    let mut cfg = config::materialize(&config::merge(&app.settings()?, cfg));
     let fields = [
         ("server", "llama-server"),
         ("model", "Модель GGUF"),
@@ -827,6 +833,71 @@ fn edit_config(_app: &App, cfg: &Value) -> Result<Option<Value>> {
         }
         if i < fields.len() {
             let (key, label) = fields[i];
+            if key == "serverMode" {
+                if let Some(i) = menu(
+                    "Режим сервера",
+                    &["Одна модель".into(), "Роутер моделей".into()],
+                )? {
+                    cfg[key] = json!(if i == 0 { "single" } else { "router" });
+                }
+                continue;
+            }
+            if key == "routerDir" {
+                let mut paths = vec![text(&cfg, "downloadDir").to_owned()];
+                paths.extend(
+                    cfg["modelDirs"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|v| v.as_str().map(str::to_owned)),
+                );
+                paths.retain(|p| !p.is_empty());
+                paths.sort();
+                paths.dedup();
+                let mut choices = paths.clone();
+                choices.push("Другая папка…".into());
+                if let Some(i) = menu(label, &choices)? {
+                    cfg[key] = json!(if i < paths.len() {
+                        paths[i].clone()
+                    } else {
+                        ask("Путь к папке", text(&cfg, key))?
+                    });
+                }
+                continue;
+            }
+            let values: Vec<&str> = match key {
+                "routerMax" => vec!["1", "2", "3", "4", "8", "0"],
+                "parallel" => vec!["1", "2", "4", "8"],
+                "fa" => vec!["auto", "on", "off"],
+                "kvK" | "kvV" => vec![
+                    "f16", "q8_0", "q4_0", "q4_1", "q5_0", "q5_1", "bf16", "f32", "iq4_nl",
+                ],
+                "context" => vec![
+                    "4096", "8192", "16384", "32768", "65536", "131072", "262144", "0",
+                ],
+                "batch" | "ub" => vec!["64", "128", "256", "512", "1024", "2048"],
+                "gpuLayers" => vec!["99", "0", "16", "24", "32", "40"],
+                "threads" => vec!["1", "2", "4", "6", "8", "12", "16", "24", "32"],
+                "port" => vec!["8080", "8081", "8000", "5000"],
+                _ => vec![],
+            };
+            if !values.is_empty() {
+                let mut choices = values.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+                choices.push("Своё значение…".into());
+                if let Some(i) = menu(label, &choices)? {
+                    if i < values.len() {
+                        let v = if ["fa", "kvK", "kvV"].contains(&key) {
+                            json!(values[i])
+                        } else {
+                            json!(values[i].parse::<u64>()?)
+                        };
+                        cfg = config::change(&cfg, &json!({key:v}))?;
+                        continue;
+                    }
+                } else {
+                    continue;
+                }
+            }
             if key == "backend" {
                 let values = ["auto", "vulkan", "cuda", "hip", "cpu"];
                 if let Some(i) = menu(label, &values.map(str::to_owned))? {
@@ -1171,7 +1242,12 @@ async fn models(app: Arc<App>) -> Result<()> {
     let Some(i) = menu("Скачать GGUF", &items)? else {
         return Ok(());
     };
-    execute(app,"download",json!({"repo":repo,"file":files[i]["name"],"connections":ask("Соединения · любое положительное число","8")?.parse::<u64>()?})).await
+    execute(
+        app,
+        "download",
+        json!({"repo":repo,"file":files[i]["name"]}),
+    )
+    .await
 }
 fn build_menu(app: &App, body: &Value) -> Result<Option<Value>> {
     let mut b = body.clone();

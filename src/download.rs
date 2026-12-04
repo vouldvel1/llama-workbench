@@ -351,6 +351,96 @@ pub async fn fetch(
     app.progress(id,json!({"file":dest.file_name().unwrap_or_default().to_string_lossy(),"received":total,"total":total,"percent":100,"speed":total.saturating_sub(resumed) as f64/began.elapsed().as_secs_f64().max(0.01),"eta":0,"connections":0})).await;
     Ok(())
 }
+async fn stream_model(
+    app: &Arc<App>,
+    url: &str,
+    dest: &Path,
+    size: u64,
+    digest: &str,
+    id: u64,
+    cancel: &CancellationToken,
+) -> Result<()> {
+    if dest.exists() {
+        return verify(dest, size, digest).await;
+    }
+    fs::create_dir_all(dest.parent().context("Нет папки модели")?)?;
+    let partial = PathBuf::from(format!("{}.stream-partial", dest.display()));
+    let meta = PathBuf::from(format!("{}.stream-meta", dest.display()));
+    let identity = json!({"url":url,"size":size,"sha256":digest});
+    if meta.exists() && config::read(&meta)? != identity {
+        bail!("Докачка относится к другому файлу")
+    }
+    config::write(&meta, &identity)?;
+    let mut last = None;
+    for attempt in 0..8 {
+        if cancel.is_cancelled() {
+            bail!("Скачивание отменено; докачка сохранена")
+        }
+        let run=async {
+            let mut offset=fs::metadata(&partial).map(|m|m.len()).unwrap_or(0);
+            if size>0 && offset==size {return Ok::<(),anyhow::Error>(());}
+            let mut request=hf_request(app,url).header("Accept-Encoding","identity").timeout(Duration::from_secs(86400));
+            if offset>0 {request=request.header("Range",format!("bytes={offset}-"));}
+            let mut response=tokio::time::timeout(Duration::from_secs(30),request.send()).await.context("Источник не отвечает")??;
+            response.error_for_status_ref()?;
+            let total=if response.status()==reqwest::StatusCode::PARTIAL_CONTENT {
+                let header=response.headers().get("content-range").and_then(|v|v.to_str().ok()).context("Нет Content-Range")?;
+                let prefix=format!("bytes {offset}-");
+                if !header.starts_with(&prefix) {bail!("Неверная позиция докачки")}
+                header.rsplit('/').next().and_then(|v|v.parse::<u64>().ok()).context("Нет размера файла")?
+            } else {
+                if offset>0 {offset=0;}
+                response.content_length().unwrap_or(size)
+            };
+            if size>0 && total>0 && total!=size {bail!("Источник вернул другой размер модели")}
+            let mut options=tokio::fs::OpenOptions::new();options.create(true).write(true);
+            if offset>0 {options.append(true);} else {options.truncate(true);}
+            let file=options.open(&partial).await?;
+            let mut out=tokio::io::BufWriter::with_capacity(1024*1024,file);
+            let mut count=offset;
+            let mut last_count=count;
+            let mut measured=Instant::now();
+            let result=async {
+                loop {
+                    let chunk=tokio::select!{_ = cancel.cancelled()=>bail!("Скачивание отменено; докачка сохранена"),r=tokio::time::timeout(Duration::from_secs(30),response.chunk())=>r.context("Нет данных 30 секунд; докачка")??};
+                    let Some(chunk)=chunk else {break};
+                    out.write_all(&chunk).await?;count+=chunk.len() as u64;
+                    if total>0 && count>total {bail!("Источник вернул лишние байты")}
+                    if measured.elapsed()>=Duration::from_millis(500) {
+                        let speed=(count-last_count) as f64/measured.elapsed().as_secs_f64();
+                        app.progress(id,json!({"file":dest.file_name().unwrap_or_default().to_string_lossy(),"received":count,"total":total,"percent":if total>0 {count as f64*100.0/total as f64}else{0.0},"speed":speed,"eta":if speed>0.0 {Some(total.saturating_sub(count) as f64/speed)}else{None},"engine":"stream"})).await;
+                        last_count=count;measured=Instant::now();
+                    }
+                }
+                if total>0 && count!=total {bail!("Передача оборвалась до конца файла")}
+                Ok::<(),anyhow::Error>(())
+            }.await;
+            out.flush().await?;
+            result
+        }.await;
+        match run {
+            Ok(()) => {
+                verify(&partial, size, digest).await?;
+                tokio::fs::rename(&partial, dest).await?;
+                let _ = fs::remove_file(&meta);
+                return Ok(());
+            }
+            Err(error) => {
+                last = Some(error);
+            }
+        }
+        if cancel.is_cancelled() {
+            bail!("Скачивание отменено; докачка сохранена")
+        }
+        app.log(
+            id,
+            format!("Соединение прервано. Докачка, попытка {} из 8", attempt + 1),
+        )
+        .await;
+        tokio::time::sleep(Duration::from_secs(1)).await;
+    }
+    Err(last.context("Не удалось скачать модель")?)
+}
 pub async fn model(
     app: &Arc<App>,
     body: &Value,
@@ -395,7 +485,7 @@ pub async fn model(
         let name = text(f, "name");
         let destination = model_destination(Path::new(text(&cfg, "downloadDir")), repo, name)?;
         app.log(id, format!("Скачивание {name}")).await;
-        fetch(
+        stream_model(
             app,
             &hf_url(repo, name, text(f, "revision"))?,
             &destination,
@@ -454,6 +544,52 @@ pub async fn catalog(app: &App) -> Result<Value> {
 #[cfg(test)]
 mod layout_tests {
     use super::*;
+    #[tokio::test]
+    async fn direct_stream_resumes_existing_file_and_verifies_hash() {
+        use axum::{
+            Router,
+            http::{HeaderMap, StatusCode},
+            routing::get,
+        };
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/file", listener.local_addr().unwrap());
+        let task = tokio::spawn(async move {
+            axum::serve(
+                listener,
+                Router::new().route(
+                    "/file",
+                    get(|headers: HeaderMap| async move {
+                        assert_eq!(headers["range"], "bytes=2-");
+                        (
+                            StatusCode::PARTIAL_CONTENT,
+                            [("content-range", "bytes 2-5/6")],
+                            "cdef",
+                        )
+                    }),
+                ),
+            )
+            .await
+            .unwrap();
+        });
+        let home = std::env::temp_dir().join(format!("stream-test-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&home).unwrap();
+        let app = Arc::new(App::new(home.clone()).unwrap());
+        let dest = home.join("model.gguf");
+        let digest = format!("{:x}", Sha256::digest(b"abcdef"));
+        fs::write(home.join("model.gguf.stream-partial"), b"ab").unwrap();
+        config::write(
+            home.join("model.gguf.stream-meta"),
+            &json!({"url":url,"size":6,"sha256":digest}),
+        )
+        .unwrap();
+        stream_model(&app, &url, &dest, 6, &digest, 0, &CancellationToken::new())
+            .await
+            .unwrap();
+        assert_eq!(fs::read(dest).unwrap(), b"abcdef");
+        task.abort();
+        drop(app);
+        fs::remove_dir_all(home).unwrap();
+    }
     #[test]
     fn companions_share_model_folder_and_hf_subfolders_are_preserved() {
         let root = Path::new("models");
