@@ -550,6 +550,7 @@ fn show_notes(title_text: &str, notes: &str) -> Result<()> {
     Ok(())
 }
 pub async fn update_command(app: Arc<App>, check: bool) -> Result<()> {
+    println!("Проверяю доступную версию Workbench…");
     let info = app.get("updates", &Default::default()).await?;
     let release = &info["release"];
     println!(

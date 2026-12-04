@@ -947,15 +947,7 @@ pub async fn browse(app: &App, b: &Value) -> Result<Value> {
     Ok(json!({"path":path.trim()}))
 }
 pub async fn updates(app: &App) -> Result<Value> {
-    let release: Value = app
-        .http
-        .get("https://api.github.com/repos/vouldvel1/llama-workbench/releases/latest")
-        .timeout(Duration::from_secs(30))
-        .send()
-        .await?
-        .error_for_status()?
-        .json()
-        .await?;
+    let release = crate::updater::release(&app.http, "").await?;
     Ok(
         json!({"release":{"current":env!("CARGO_PKG_VERSION"),"latest":text(&release,"tag_name").trim_start_matches('v'),"available":newer_version(text(&release,"tag_name"),env!("CARGO_PKG_VERSION")),"url":release["html_url"],"notes":release["body"],"publishedAt":release["published_at"]},"operation":config::read(app.data.join("update-state.json")).unwrap_or(Value::Null)}),
     )
@@ -983,28 +975,7 @@ pub async fn update(app: &Arc<App>, b: &Value, id: u64) -> Result<Value> {
         bail!("Это копия исходников. Обновляйте через git pull и cargo build --release.")
     }
     let version = text(b, "version");
-    let endpoint = if version.is_empty() {
-        "https://api.github.com/repos/vouldvel1/llama-workbench/releases/latest".into()
-    } else {
-        if !version
-            .bytes()
-            .all(|c| c.is_ascii_alphanumeric() || b".-".contains(&c))
-        {
-            bail!("Неверная версия")
-        }
-        format!(
-            "https://api.github.com/repos/vouldvel1/llama-workbench/releases/tags/v{}",
-            version.trim_start_matches('v')
-        )
-    };
-    let r: Value = app
-        .http
-        .get(endpoint)
-        .send()
-        .await?
-        .error_for_status()?
-        .json()
-        .await?;
+    let r = crate::updater::release(&app.http, version).await?;
     if !newer_version(text(&r, "tag_name"), env!("CARGO_PKG_VERSION")) {
         bail!("Более нового стабильного выпуска пока нет")
     }
