@@ -454,6 +454,9 @@ impl App {
             return Ok(v);
         }
         self.acquire_home()?;
+        if route == "benchmark" {
+            crate::benchmark::validate(self, &body)?;
+        }
         if ["stop", "restart", "autotune", "benchmark"].contains(&route) {
             if body["interrupt"] == true
                 && let Some(s) = process::owned(self)

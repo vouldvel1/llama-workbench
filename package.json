@@ -1,6 +1,6 @@
 {
   "name": "llama-workbench",
-  "version": "3.0.7",
+  "version": "3.0.8",
   "private": true,
   "runtime": "rust",
   "description": "Portable llama.cpp workbench with Rust backend and terminal",

@@ -549,6 +549,24 @@ fn show_notes(title_text: &str, notes: &str) -> Result<()> {
     let _ = menu(title_text, &lines)?;
     Ok(())
 }
+pub async fn update_command(app: Arc<App>, check: bool) -> Result<()> {
+    let info = app.get("updates", &Default::default()).await?;
+    let release = &info["release"];
+    println!(
+        "Установлена версия {} · последняя {}",
+        text(release, "current"),
+        text(release, "latest")
+    );
+    if release["available"] != true {
+        println!("Обновлений для установки нет.");
+        return Ok(());
+    }
+    if check {
+        println!("Доступно обновление. Для установки: llama-workbench update");
+        return Ok(());
+    }
+    execute(app, "update", json!({"version":release["latest"]})).await
+}
 async fn update_menu(app: Arc<App>) -> Result<()> {
     let mut info = app
         .get("updates", &Default::default())
@@ -1542,6 +1560,10 @@ fn benchmark_summary(report: &Value) {
                 r["first"]["predicted_per_second"].as_f64().unwrap_or(0.0)
             );
             for (key, label) in [("prefill", "Prefill"), ("generation", "Генерация")] {
+                if r[key].is_null() {
+                    println!("{label}: нет прогретых повторов");
+                    continue;
+                }
                 println!(
                     "{label}: средняя {:.1}; мин {:.1}; макс {:.1} ток/с",
                     r[key]["mean"].as_f64().unwrap_or(0.0),
@@ -1595,8 +1617,13 @@ async fn benchmark_menu(app: Arc<App>) -> Result<()> {
             }
             1 => options["output"] = json!(ask("Токенов вывода", "128")?.parse::<u64>()?),
             2 => {
-                options["repeats"] =
-                    json!(ask("Повторов · первый + прогретые, 2–10", "3")?.parse::<u64>()?)
+                options["repeats"] = json!(
+                    ask(
+                        "Повторов · 1 — только первый запрос, 2–100 — с прогревом",
+                        "3"
+                    )?
+                    .parse::<u64>()?
+                )
             }
             3 => {
                 let state = app.get("state", &Default::default()).await?;
@@ -1629,6 +1656,11 @@ async fn benchmark_menu(app: Arc<App>) -> Result<()> {
                 }
             }
             4 => {
+                if let Err(error) = crate::benchmark::validate(&app, &options) {
+                    println!("{error}");
+                    pause();
+                    continue;
+                }
                 let activity = app.get("activity", &Default::default()).await?;
                 if activity["active"] == true {
                     if menu(

@@ -52,6 +52,12 @@ enum Command {
     },
     StopSite,
     Status,
+    /// Обновить Workbench до последнего стабильного выпуска
+    Update {
+        /// Проверить доступную версию без установки
+        #[arg(long)]
+        check: bool,
+    },
     Logs {
         #[arg(long)]
         follow: bool,
@@ -86,6 +92,7 @@ async fn main() -> Result<()> {
             let state = app.get("state", &Default::default()).await?;
             terminal::result(app, state).await
         }
+        Command::Update { check } => terminal::update_command(app, check).await,
         Command::Api { route, body } => {
             let result = if let Some(file) = body {
                 app.post(&route, serde_json::from_slice(&std::fs::read(file)?)?)
@@ -107,5 +114,30 @@ async fn main() -> Result<()> {
                 .await?;
             terminal::result(app, result).await
         }
+    }
+}
+#[cfg(test)]
+mod cli_tests {
+    use super::*;
+    #[test]
+    fn update_command_and_read_only_check_are_supported() {
+        assert!(matches!(
+            Args::try_parse_from(["llama-workbench", "update"])
+                .unwrap()
+                .command,
+            Some(Command::Update { check: false })
+        ));
+        assert!(matches!(
+            Args::try_parse_from(["llama-workbench", "update", "--check"])
+                .unwrap()
+                .command,
+            Some(Command::Update { check: true })
+        ));
+        assert!(matches!(
+            Args::try_parse_from(["llama-workbench", "--home", "portable", "update"])
+                .unwrap()
+                .command,
+            Some(Command::Update { .. })
+        ));
     }
 }

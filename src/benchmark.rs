@@ -33,10 +33,29 @@ struct Options {
     repeats: u64,
 }
 fn settings(app: &App, body: &Value) -> Result<Options> {
-    let output = num(body, "output", 128);
-    let repeats = num(body, "repeats", 3);
-    if !(1..=4096).contains(&output) || !(2..=10).contains(&repeats) {
-        bail!("Вывод: 1–4096 токенов; повторы: 2–10")
+    let output = if body["output"].is_null() {
+        128
+    } else {
+        body["output"]
+            .as_u64()
+            .context("Токены вывода: укажи положительное целое число")?
+    };
+    let repeats = if body["repeats"].is_null() {
+        3
+    } else {
+        body["repeats"]
+            .as_u64()
+            .context("Повторы: укажи целое число от 1 до 100")?
+    };
+    if output == 0 {
+        bail!(
+            "Токены вывода: нужно хотя бы 1; максимальное значение определяется контекстом профиля"
+        )
+    }
+    if !(1..=100).contains(&repeats) {
+        bail!(
+            "Повторы: указано {repeats}; допустимо от 1 до 100. Один повтор измеряет только первый запрос"
+        )
     }
     let lengths = if body["prompts"].is_null() {
         vec![512]
@@ -74,7 +93,7 @@ fn settings(app: &App, body: &Value) -> Result<Options> {
             })
             .collect::<Result<Vec<_>>>()?
     };
-    for (_, cfg) in &configs {
+    for (name, cfg) in &configs {
         let maximum = if num(cfg, "context", 0) == 0 {
             gguf::metadata(text(cfg, "model"))?["maximum"]
                 .as_u64()
@@ -83,7 +102,11 @@ fn settings(app: &App, body: &Value) -> Result<Options> {
             num(cfg, "context", 0)
         };
         if lengths.iter().any(|n| n.saturating_add(output) > maximum) {
-            bail!("Вход и вывод не помещаются в контекст профиля")
+            let input = lengths.iter().max().unwrap();
+            bail!(
+                "Профиль «{name}»: вход {input} + вывод {output} превышают контекст {maximum}. При таком входе доступно до {} токенов вывода",
+                maximum.saturating_sub(*input)
+            )
         }
         config::plan(cfg)?;
     }
@@ -93,6 +116,9 @@ fn settings(app: &App, body: &Value) -> Result<Options> {
         output,
         repeats,
     })
+}
+pub fn validate(app: &App, body: &Value) -> Result<()> {
+    settings(app, body).map(|_| ())
 }
 async fn request(
     app: &App,
@@ -120,6 +146,9 @@ fn sample(response: &Value, prompt: u64, output: u64) -> Result<Value> {
     Ok(t.clone())
 }
 fn stats(samples: &[Value], key: &str) -> Value {
+    if samples.is_empty() {
+        return Value::Null;
+    }
     let values = samples
         .iter()
         .filter_map(|s| s[key].as_f64())

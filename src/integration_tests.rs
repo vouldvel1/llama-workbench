@@ -295,6 +295,39 @@ async fn benchmark_rejects_bad_samples_and_invalid_workloads() {
     assert!(!app.data.join("benchmarks/10.json").exists());
 }
 #[tokio::test]
+async fn benchmark_one_repeat_and_preflight_validation() {
+    let home = Sandbox::new();
+    let cfg = fixture(&home).await;
+    let app = Arc::new(App::new(home.0.clone()).unwrap());
+    app.save_settings(&cfg).unwrap();
+    let error = app
+        .post("benchmark", json!({"output":0,"repeats":1}))
+        .await
+        .unwrap_err();
+    assert!(error.to_string().contains("Токены вывода"));
+    assert!(app.jobs.lock().await.is_empty());
+    let error = app
+        .post("benchmark", json!({"output":64,"repeats":0}))
+        .await
+        .unwrap_err();
+    assert!(error.to_string().contains("Повторы"));
+    assert!(app.jobs.lock().await.is_empty());
+    assert!(crate::benchmark::validate(&app, &json!({"output":5000,"repeats":1})).is_ok());
+    let report = crate::benchmark::run(
+        &app,
+        &json!({"prompts":[512],"output":64,"repeats":1}),
+        11,
+        &CancellationToken::new(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(report["status"], "done");
+    assert_eq!(report["rows"][0]["samples"].as_array().unwrap().len(), 1);
+    assert!(report["rows"][0]["generation"].is_null());
+    assert_eq!(report["rows"][0]["first"]["predicted_per_second"], 20);
+    assert!(process::owned(&app).is_none());
+}
+#[tokio::test]
 async fn cancelled_autotune_restores_running_server_without_selecting_profile() {
     let home = Sandbox::new();
     let cfg = fixture(&home).await;
