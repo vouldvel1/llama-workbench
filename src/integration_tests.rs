@@ -499,13 +499,27 @@ async fn updater_replaces_a_binary_still_mapped_by_an_old_console() {
     let fixture_cfg = fixture(&sandbox).await;
     let binary = home.join(crate::install::executable("llama-workbench"));
     std::fs::copy(config::text(&fixture_cfg, "server"), &binary).unwrap();
-    let mut child = process::command(&binary)
-        .args(["--port", &fixture_cfg["port"].to_string()])
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .spawn()
-        .unwrap();
+    let mut attempt = 0;
+    let mut child = loop {
+        let result = process::command(&binary)
+            .args(["--port", &fixture_cfg["port"].to_string()])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn();
+        match result {
+            Ok(child) => break child,
+            // Parallel test forks can briefly inherit the copy's write handle
+            // before exec closes it. Retry only this transient OS error.
+            Err(error)
+                if error.kind() == std::io::ErrorKind::ExecutableFileBusy && attempt < 20 =>
+            {
+                attempt += 1;
+                tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+            }
+            Err(error) => panic!("Cannot start mapped-binary fixture: {error}"),
+        }
+    };
     let staged = home.join(".updates/mapped/extracted");
     let mut files = crate::distribution::FILES
         .iter()
