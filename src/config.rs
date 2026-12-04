@@ -114,7 +114,7 @@ pub fn clean(home: &Path, s: &str) -> PathBuf {
     }
 }
 pub fn defaults(home: &Path) -> Value {
-    json!({"server":"","model":"","modelDirs":[home.join("models")],"downloadDir":home.join("models"),"context":4096,"threads":std::thread::available_parallelism().map(|x|x.get()).unwrap_or(1),"port":8080,"profile":"universal","backend":"auto","source":"prism","installDir":home.join("installed"),"monitorPort":8090,"downloadConnections":8})
+    json!({"server":"","model":"","modelDirs":[home.join("models")],"downloadDir":home.join("models"),"context":4096,"threads":std::thread::available_parallelism().map(|x|x.get()).unwrap_or(1),"port":8080,"profile":"universal","backend":"auto","source":"prism","installDir":home.join("installed"),"monitorPort":8090,"downloadConnections":8,"serverMode":"single","routerDir":home.join("models"),"routerMax":1})
 }
 pub fn presets() -> Value {
     json!({"universal":{"name":"Универсальный","kv":"f16","fa":"auto","batch":512,"ub":128,"env":{}},"compatible":{"name":"Совместимый · FP16 KV","kv":"f16","fa":"auto","batch":512,"ub":128,"env":{}},"cpu":{"name":"CPU","kv":"f16","fa":"off","batch":512,"ub":128,"env":{}},"generation":{"name":"Быстрая генерация · RX 5700 XT","kv":"q4_0","fa":"on","batch":2048,"ub":128,"env":{"GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM":"1","GGML_VK_ENABLE_MEMORY_PRIORITY":"1","GGML_VK_SUBALLOCATION_BLOCK_SIZE":"4194304"}},"prefill":{"name":"Быстрый prefill · RX 5700 XT","kv":"q4_0","fa":"on","batch":2048,"ub":128,"env":{"GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM":"1","GGML_VK_ENABLE_MEMORY_PRIORITY":"1"}}})
@@ -270,14 +270,14 @@ pub fn plan(cfg: &Value) -> Result<Plan> {
         }
         env.insert(k.clone(), v.into());
     }
-    let args = if l["argsOverride"].is_array() {
+    let mut args = if l["argsOverride"].is_array() {
         let args = strings(&l["argsOverride"])?;
         if args.len() > 512 {
             bail!("Слишком много аргументов")
         }
         args
     } else {
-        if text(&c, "model").is_empty() {
+        if text(&c, "model").is_empty() && c["serverMode"] != "router" {
             bail!("Выберите GGUF")
         }
         for k in ["threads", "port"] {
@@ -356,6 +356,39 @@ pub fn plan(cfg: &Value) -> Result<Plan> {
         }
         args
     };
+    if c["serverMode"] == "router" {
+        let dir = text(&c, "routerDir");
+        if dir.is_empty() || !Path::new(dir).is_dir() {
+            bail!("Выберите существующую папку моделей роутера")
+        }
+        let mut routed = vec![];
+        let mut i = 0;
+        while i < args.len() {
+            let flag = args[i].split('=').next().unwrap_or("");
+            if [
+                "-m",
+                "--model",
+                "--alias",
+                "-a",
+                "--models-dir",
+                "--models-max",
+            ]
+            .contains(&flag)
+            {
+                i += if args[i].contains('=') { 1 } else { 2 };
+            } else {
+                routed.push(args[i].clone());
+                i += 1;
+            }
+        }
+        routed.extend([
+            "--models-dir".into(),
+            dir.into(),
+            "--models-max".into(),
+            num(&c, "routerMax", 1).to_string(),
+        ]);
+        args = routed;
+    }
     let mut port = 8080u16;
     let mut host = "127.0.0.1".to_owned();
     for row in argument_rows(&args) {
@@ -400,7 +433,9 @@ pub fn change(cfg: &Value, changes: &Value) -> Result<Value> {
             continue;
         }
         if k == "appendArgs" {
-            let field = if c["launch"]["argsOverride"].is_array() {
+            let field = if c["launch"]["argsOverride"].is_array()
+                && !["serverMode", "routerDir", "routerMax"].contains(&k.as_str())
+            {
                 "argsOverride"
             } else {
                 "extraArgs"
@@ -411,12 +446,24 @@ pub fn change(cfg: &Value, changes: &Value) -> Result<Value> {
             c["launch"][field] = json!(a);
             continue;
         }
-        if ["model", "context", "threads", "port"].contains(&k.as_str()) {
+        if [
+            "model",
+            "context",
+            "threads",
+            "port",
+            "serverMode",
+            "routerDir",
+            "routerMax",
+        ]
+        .contains(&k.as_str())
+        {
             c[k] = v.clone()
         } else if k != "host" {
             c["launch"][k] = v.clone()
         }
-        if c["launch"]["argsOverride"].is_array() {
+        if c["launch"]["argsOverride"].is_array()
+            && !["serverMode", "routerDir", "routerMax"].contains(&k.as_str())
+        {
             let (_, names) = FLAGS
                 .iter()
                 .find(|(f, _)| *f == k)
@@ -453,6 +500,20 @@ pub fn change(cfg: &Value, changes: &Value) -> Result<Value> {
     }
     synchronize(&c)
 }
+pub fn gguf_role(name: &str) -> &'static str {
+    let name = name
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or(name)
+        .to_ascii_lowercase();
+    if name.starts_with("mmproj") || name.contains("-mmproj-") || name.contains("_mmproj") {
+        "projector"
+    } else if name.contains("dflash") {
+        "draft"
+    } else {
+        "model"
+    }
+}
 pub fn model_files(dirs: &Value) -> Vec<PathBuf> {
     let mut files = std::collections::BTreeSet::new();
     let shard = regex::Regex::new(r"-(\d{5})-of-\d{5}\.gguf$").unwrap();
@@ -482,6 +543,39 @@ pub fn model_files(dirs: &Value) -> Vec<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn router_removes_single_model_flags_and_preserves_resources() {
+        let dir = std::env::temp_dir().join(format!("router-test-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut cfg = defaults(&dir);
+        cfg["server"] = json!("llama-server");
+        cfg["model"] = json!("old.gguf");
+        cfg = change(
+            &cfg,
+            &json!({"serverMode":"router","routerDir":dir,"routerMax":1}),
+        )
+        .unwrap();
+        let p = plan(&cfg).unwrap();
+        assert!(!p.args.contains(&"-m".into()));
+        assert!(!p.args.contains(&"--alias".into()));
+        assert!(p.args.contains(&"--models-dir".into()));
+        assert!(p.args.contains(&"-ctk".into()));
+        cfg["launch"]["argsOverride"] = json!([
+            "-m",
+            "old.gguf",
+            "--alias=old",
+            "-ngl",
+            "27",
+            "--custom",
+            "yes"
+        ]);
+        cfg = change(&cfg, &json!({"routerMax":2})).unwrap();
+        let p = plan(&cfg).unwrap();
+        assert!(!p.args.contains(&"old.gguf".into()));
+        assert!(p.args.contains(&"27".into()));
+        assert!(p.args.contains(&"--custom".into()));
+        std::fs::remove_dir(&dir).unwrap();
+    }
     #[test]
     fn explicitly_cleared_environment_is_not_reintroduced_by_a_preset() {
         let cfg = json!({"server":"llama-server","model":"m.gguf","context":4096,"threads":4,"port":8080,"profile":"generation","launch":{"env":{}}});

@@ -95,7 +95,9 @@ impl App {
             &config::portable(&saved, &self.home, false),
         );
         if text(&cfg, "model").is_empty()
-            && let Some(file) = config::model_files(&cfg["modelDirs"]).first()
+            && let Some(file) = config::model_files(&cfg["modelDirs"])
+                .into_iter()
+                .find(|p| config::gguf_role(&p.to_string_lossy()) == "model")
         {
             cfg["model"] = json!(file)
         }
@@ -412,7 +414,7 @@ impl App {
             "hardware" => install::hardware().await,
             "models" => {
                 let files = config::model_files(&cfg["modelDirs"]);
-                let local:Vec<_>=files.iter().map(|p|json!({"file":p,"name":p.file_name().unwrap_or_default().to_string_lossy(),"size":fs::metadata(p).map(|s|s.len()).unwrap_or(0),"maximum":crate::gguf::metadata(p).ok().map(|m|m["maximum"].clone())})).collect();
+                let local:Vec<_>=files.iter().map(|p|json!({"file":p,"name":p.file_name().unwrap_or_default().to_string_lossy(),"role":config::gguf_role(&p.to_string_lossy()),"size":fs::metadata(p).map(|s|s.len()).unwrap_or(0),"maximum":crate::gguf::metadata(p).ok().map(|m|m["maximum"].clone())})).collect();
                 Ok(
                     json!({"local":local,"catalog":config::read(self.home.join("llama-manager/bonsai-catalog.json")).unwrap_or_else(|_|serde_json::from_str(include_str!("../llama-manager/bonsai-catalog.json")).unwrap())}),
                 )
@@ -531,6 +533,11 @@ impl App {
                             .is_none_or(|e| !e.eq_ignore_ascii_case("gguf"))
                     {
                         bail!("GGUF не найден")
+                    }
+                    if config::gguf_role(&file.to_string_lossy()) != "model" {
+                        bail!(
+                            "Это вспомогательный GGUF: подключите его как проектор или draft, а не как основную модель"
+                        )
                     }
                     cfg["model"] = json!(file);
                 } else if !file.is_dir() {

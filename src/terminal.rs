@@ -776,6 +776,9 @@ fn edit_config(_app: &App, cfg: &Value) -> Result<Option<Value>> {
     let fields = [
         ("server", "llama-server"),
         ("model", "Модель GGUF"),
+        ("serverMode", "Режим · single или router"),
+        ("routerDir", "Папка моделей роутера"),
+        ("routerMax", "Моделей одновременно · 0 без ограничения"),
         ("context", "Контекст · 0 = максимум модели"),
         ("threads", "Потоки CPU"),
         ("port", "Порт сервера"),
@@ -832,7 +835,18 @@ fn edit_config(_app: &App, cfg: &Value) -> Result<Option<Value>> {
                 continue;
             }
             let material = config::materialize(&cfg);
-            let old = if ["model", "server", "context", "threads", "port"].contains(&key) {
+            let old = if [
+                "model",
+                "server",
+                "context",
+                "threads",
+                "port",
+                "serverMode",
+                "routerDir",
+                "routerMax",
+            ]
+            .contains(&key)
+            {
                 &material[key]
             } else {
                 &material["launch"][key]
@@ -844,6 +858,7 @@ fn edit_config(_app: &App, cfg: &Value) -> Result<Option<Value>> {
                     .unwrap_or_else(|| old.to_string()),
             )?;
             let value = if [
+                "routerMax",
                 "context",
                 "threads",
                 "port",
@@ -1088,11 +1103,21 @@ async fn models(app: Arc<App>) -> Result<()> {
         "Готовый каталог Bonsai / Uncensored".into(),
         "Добавить папку моделей".into(),
     ];
-    items.extend(
-        local
-            .iter()
-            .map(|f| format!("{} · {}", text(f, "name"), bytes(num(f, "size", 0) as f64))),
-    );
+    items.extend(local.iter().map(|f| {
+        format!(
+            "{} · {}",
+            format_args!(
+                "{} · {}",
+                text(f, "name"),
+                match text(f, "role") {
+                    "projector" => "проектор зрения",
+                    "draft" => "вспомогательный draft",
+                    _ => "основная модель",
+                }
+            ),
+            bytes(num(f, "size", 0) as f64)
+        )
+    }));
     let Some(i) = menu("Модели", &items)? else {
         return Ok(());
     };

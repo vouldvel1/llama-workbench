@@ -80,7 +80,7 @@ pub async fn hf_files(app: &App, repo: &str) -> Result<Value> {
     if revision.is_empty() {
         bail!("Не удалось закрепить ревизию модели")
     }
-    let files=info["siblings"].as_array().context("Нет файлов репозитория")?.iter().filter(|v|text(v,"rfilename").to_lowercase().ends_with(".gguf")).map(|v|json!({"name":v["rfilename"],"size":v["lfs"]["size"].as_u64().or(v["size"].as_u64()),"sha256":v["lfs"]["sha256"],"revision":revision})).collect::<Vec<_>>();
+    let files=info["siblings"].as_array().context("Нет файлов репозитория")?.iter().filter(|v|text(v,"rfilename").to_lowercase().ends_with(".gguf")).map(|v|json!({"name":v["rfilename"],"role":config::gguf_role(text(v,"rfilename")),"size":v["lfs"]["size"].as_u64().or(v["size"].as_u64()),"sha256":v["lfs"]["sha256"],"revision":revision})).collect::<Vec<_>>();
     Ok(json!(files))
 }
 pub fn hf_url(repo: &str, file: &str, revision: &str) -> Result<String> {
@@ -185,7 +185,8 @@ pub async fn fetch(
     if size > 0 && total > 0 && size != total {
         bail!("Источник вернул другой размер файла")
     };
-    let resolved_url = probe.url().to_string();
+    // Resolve the original source again for every attempt: CDN signatures expire.
+    let source_url = url.to_owned();
     let etag = probe
         .headers()
         .get("etag")
@@ -239,7 +240,7 @@ pub async fn fetch(
         while tasks.len() < limit && !queue.is_empty() {
             let (i, wanted) = queue.pop_front().unwrap();
             let app = app.clone();
-            let url = resolved_url.clone();
+            let url = source_url.clone();
             let etag = etag.clone();
             let p = dir.join(format!("{i}.part"));
             let received = received.clone();
@@ -250,7 +251,7 @@ pub async fn fetch(
                     let mut counted = 0u64;
                     let mut req = hf_request(&app, &url)
                         .header("Accept-Encoding", "identity")
-                        .timeout(Duration::from_secs(900));
+                        .timeout(Duration::from_secs(if ranges { 180 } else { 86400 }));
                     if ranges {
                         req = req.header(
                             "Range",
@@ -280,9 +281,16 @@ pub async fn fetch(
                         {
                             bail!("Источник проигнорировал диапазон")
                         }
-                        let mut f = tokio::fs::File::create(&tmp).await?;
+                        let file = tokio::fs::File::create(&tmp).await?;
+                        let mut f = tokio::io::BufWriter::with_capacity(256 * 1024, file);
                         let mut n = 0;
-                        while let Some(chunk) = r.chunk().await? {
+                        while let Some(chunk) =
+                            tokio::time::timeout(Duration::from_secs(30), r.chunk())
+                                .await
+                                .context(
+                                    "Источник не передаёт данные 30 секунд; переподключение",
+                                )??
+                        {
                             f.write_all(&chunk).await?;
                             n += chunk.len() as u64;
                             counted += chunk.len() as u64;
@@ -385,12 +393,12 @@ pub async fn model(
     }
     for f in group {
         let name = text(f, "name");
-        let base = Path::new(name).file_name().context("Неверное имя")?;
+        let destination = model_destination(Path::new(text(&cfg, "downloadDir")), repo, name)?;
         app.log(id, format!("Скачивание {name}")).await;
         fetch(
             app,
             &hf_url(repo, name, text(f, "revision"))?,
-            &dir.join(base),
+            &destination,
             num(f, "size", 0),
             text(f, "sha256"),
             id,
@@ -407,6 +415,17 @@ pub async fn model(
     app.save_settings(&cfg)?;
     Ok(json!({"directory":dir}))
 }
+fn model_destination(root: &Path, repo: &str, file: &str) -> Result<PathBuf> {
+    if !repo_valid(repo)
+        || file
+            .split('/')
+            .any(|p| p.is_empty() || p == "." || p == ".." || p.contains(['\\', ':']))
+    {
+        bail!("Неверный путь файла модели")
+    }
+    Ok(root.join(repo.replace('/', "--")).join(file))
+}
+
 pub async fn catalog(app: &App) -> Result<Value> {
     let data: Value = app
         .http
@@ -430,4 +449,35 @@ pub async fn catalog(app: &App) -> Result<Value> {
     let count = list.len();
     config::write(app.home.join("llama-manager/bonsai-catalog.json"), &catalog)?;
     Ok(json!({"repositories":count}))
+}
+
+#[cfg(test)]
+mod layout_tests {
+    use super::*;
+    #[test]
+    fn companions_share_model_folder_and_hf_subfolders_are_preserved() {
+        let root = Path::new("models");
+        let model = model_destination(root, "prism-ml/Bonsai", "vision/main.gguf").unwrap();
+        let projector =
+            model_destination(root, "prism-ml/Bonsai", "vision/mmproj-Q8_0.gguf").unwrap();
+        assert_eq!(model.parent(), projector.parent());
+        assert_ne!(
+            model,
+            model_destination(root, "prism-ml/Bonsai", "text/main.gguf").unwrap()
+        );
+        assert!(model_destination(root, "prism-ml/Bonsai", "../outside.gguf").is_err());
+        assert!(model_destination(root, "prism-ml/Bonsai", "C:\\outside.gguf").is_err());
+        assert_eq!(
+            config::gguf_role("Ternary-Bonsai-2-9B-DFlash2-Q8_0.gguf"),
+            "draft"
+        );
+        assert_eq!(
+            config::gguf_role("Ternary-Bonsai-2-9B-mmproj-Q8_0.gguf"),
+            "projector"
+        );
+        assert_eq!(
+            config::gguf_role("Ternary-Bonsai-2-9B-PQ2_0-MTP-Q8_0.gguf"),
+            "model"
+        );
+    }
 }

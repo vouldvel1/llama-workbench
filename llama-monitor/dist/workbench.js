@@ -12,7 +12,7 @@ let state=null,modelData=null,shown=40,view='monitor',dirty=false,lastJob=null,l
 let exactArguments=false, argumentRows=[], editingProfileId=null, setupInfo=null, preparedInstall=null, finishedInstallation=null, renderedInstallJob=null;
 let cfgEnvironment={},cfgExtraArguments=[],customTuneTrials=[];
 let profileDialogResolve=null,profileDialogMode='new',profileDialogCfg=null;
-const numeric=['context','threads','port','gpuLayers','parallel','batch','ub'];
+const numeric=['context','threads','port','gpuLayers','parallel','batch','ub','routerMax'];
 const size=n=>Number.isFinite(n)?(n/1073741824).toFixed(2)+' ГиБ':'размер уточняется';
 async function api(route,body){const res=await fetch('/api/workbench/'+route,{method:body===undefined?'GET':'POST',headers:body===undefined?{}:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});const result=await res.json();if(!res.ok)throw Object.assign(Error(result.error||'Ошибка сервера'),{code:result.code,details:result.details});return result;}
 let messageTimer=null;
@@ -32,7 +32,7 @@ function clientSummary(value){const box=el('wb-client-preview'),v=clientInput();
 function readConfig(){
  if(!state)throw Error('Дождитесь загрузки настроек.');
  const cfg={...state.cfg,selectedProfileId:editingProfileId}, fields=new FormData(form);
- for(const name of ['server','model','context','threads','port','backend','profile','downloadDir'])cfg[name]=numeric.includes(name)?Number(fields.get(name)):String(fields.get(name));
+ for(const name of ['server','model','context','threads','port','backend','profile','downloadDir','serverMode','routerDir','routerMax'])cfg[name]=numeric.includes(name)?Number(fields.get(name)):String(fields.get(name));
  cfg.launch={};for(const key of ['gpuLayers','parallel','batch','ub','fa','kvK','kvV'])cfg.launch[key]=numeric.includes(key)?Number(fields.get(key)):String(fields.get(key));
  cfg.launch.env=structuredClone(cfgEnvironment);cfg.launch.extraArgs=structuredClone(cfgExtraArguments);
  if(exactArguments){cfg.launch.argsOverride=argumentRows.filter(r=>r.enabled).flatMap(r=>[r.key,...(r.value!==''?[r.value]:[])]).filter(v=>v!=='');cfg.launch.argRows=argumentRows.map(r=>({...r}));let port=8080;for(let i=0;i<cfg.launch.argsOverride.length;i++){const arg=cfg.launch.argsOverride[i];if(arg==='--port')port=Number(cfg.launch.argsOverride[i+1]);else if(arg.startsWith('--port='))port=Number(arg.slice(7));}cfg.port=port;}
@@ -44,18 +44,21 @@ function loadConfig(cfg){
  editingProfileId=cfg.selectedProfileId===undefined?(state?.cfg.selectedProfileId||null):cfg.selectedProfileId;loadedProfileVersion=state?.profiles.find(p=>p.id===editingProfileId)?.updatedAt||null;
  const preset=state.presets[cfg.profile]||state.presets.universal;
  const launch={...preset,...cfg.launch};
- const values={...cfg,...launch,gpuLayers:cfg.backend==='cpu'||cfg.profile==='cpu'?0:launch.gpuLayers??99,parallel:launch.parallel??1,kvK:launch.kvK||launch.kv,kvV:launch.kvV||launch.kv,backend:cfg.backend||'vulkan',};
+ const values={...cfg,serverMode:cfg.serverMode||'single',routerDir:cfg.routerDir||cfg.modelDirs?.[0]||cfg.downloadDir,routerMax:cfg.routerMax??1,...launch,gpuLayers:cfg.backend==='cpu'||cfg.profile==='cpu'?0:launch.gpuLayers??99,parallel:launch.parallel??1,kvK:launch.kvK||launch.kv,kvV:launch.kvV||launch.kv,backend:cfg.backend||'vulkan',};
  cfgEnvironment=structuredClone(launch.env||{});cfgExtraArguments=structuredClone(launch.extraArgs||[]);renderConfigEditors();
  for(const [name,value]of Object.entries(values))if(form.elements.namedItem(name))form.elements.namedItem(name).value=value;
  exactArguments=Array.isArray(cfg.launch?.argsOverride);argumentRows=Array.isArray(cfg.launch?.argRows)?cfg.launch.argRows.map(r=>({...r})):splitArguments(cfg.launch?.argsOverride||[]);renderArguments();
  if(editingProfileId)el('wb-profile').value=editingProfileId;else el('wb-profile').value='preset:'+cfg.profile;
- contextOptions(cfg.model,cfg.context);dirty=false;configLoaded=true;el('wb-config-state').textContent='Настройки сохранены';previewCommand();renderProfileState();
+ renderServerMode();contextOptions(cfg.model,cfg.context);dirty=false;configLoaded=true;el('wb-config-state').textContent='Настройки сохранены';previewCommand();renderProfileState();
 }
 function contextOptions(file,current){
  const maximum=modelData?.local.find(x=>x.file===file)?.maximum;const values=[];for(let n=1024;n<=(maximum||262144);n*=2)values.push(n);if(maximum&&!values.includes(maximum))values.push(maximum);
  const select=el('wb-context-choice');select.replaceChildren();for(const n of values){const o=new Option((n/1024)+'K · '+n+(n===maximum?' · максимум модели':''),String(n));select.add(o);}select.add(new Option('Максимум модели · 0','0'));select.add(new Option('Своё значение','custom'));select.value=values.includes(Number(current))||Number(current)===0?String(current):'custom';form.elements.context.hidden=select.value!=='custom';
 }
 
+function routerArguments(args,c){if(c.serverMode!=='router')return args;return [...splitArguments(args).filter(r=>!['-m','--model','--alias','-a','--models-dir','--models-max'].includes(r.key.split('=')[0])).flatMap(r=>[r.key,...(r.value!==''?[r.value]:[])]),'--models-dir',c.routerDir,'--models-max',String(c.routerMax)];}
+function renderServerMode(){const router=form.elements.serverMode.value==='router';form.elements.model.required=!router;for(const key of ['routerDir','routerMax'])form.elements[key].closest('label').hidden=!router;form.elements.routerDir.required=router;}
+form.elements.serverMode.addEventListener('change',renderServerMode);
 function canonicalArguments(c){const l=c.launch;return ['-m',c.model,'--alias','local-model','-ngl',String(c.backend==='cpu'||c.profile==='cpu'?0:l.gpuLayers),'-c',String(c.context),'-t',String(c.threads),'-np',String(l.parallel),'-b',String(l.batch),'-ub',String(l.ub),'-fa',l.fa,'-ctk',l.kvK,'-ctv',l.kvV,'--cache-ram','0','--metrics','--slots','--jinja','--host','127.0.0.1','--port',String(c.port),...l.extraArgs];}
 function splitArguments(args){const rows=[];for(let i=0;i<args.length;i++){const key=args[i];let value='';if(i+1<args.length&&(!args[i+1].startsWith('-')||/^-[\d.]+$/.test(args[i+1])))value=args[++i];rows.push({key,value,enabled:true});}return rows;}
 function markChanged(){dirty=true;form.dataset.dirty='true';updateSaveActions();el('wb-config-state').textContent='Есть несохранённые изменения';previewCommand();}
@@ -72,7 +75,7 @@ function renderArguments(){
  const remove=document.createElement('button');remove.type='button';remove.className='argument-remove';remove.textContent='×';remove.setAttribute('aria-label','Удалить '+(row.key||'строку '+(index+1)));remove.onclick=()=>{argumentRows.splice(index,1);renderArguments();markChanged();};
  item.append(toggle,key,value,remove);box.append(item);});
 }
-function previewCommand(){try{const c=readConfig(),args=exactArguments?c.launch.argsOverride:canonicalArguments(c);el('wb-command').textContent=Object.entries(c.launch.env).map(([k,v])=>k+'='+v).join('\n')+'\n\n'+[c.server,...args].map(v=>JSON.stringify(String(v))).join(' ');}catch(e){el('wb-command').textContent=e.message;}}
+function previewCommand(){try{const c=readConfig(),args=routerArguments(exactArguments?c.launch.argsOverride:canonicalArguments(c),c);el('wb-command').textContent=Object.entries(c.launch.env).map(([k,v])=>k+'='+v).join('\n')+'\n\n'+[c.server,...args].map(v=>JSON.stringify(String(v))).join(' ');}catch(e){el('wb-command').textContent=e.message;}}
 async function refreshState(){
  state=await api('state');
  el('wb-app-version').textContent=state.version?'v'+state.version:'Версия неизвестна';
@@ -115,7 +118,7 @@ async function job(route,body={}){
 }
 
 async function jobRetry(submitted){try{await job(submitted.route,submitted.body);}catch(error){message(error.message,true);}}
-async function refreshModels(){modelData=await api('models');const variants=el('wb-tune-models'),chosen=[...variants.selectedOptions].map(o=>o.value);variants.replaceChildren();for(const item of modelData.local){const option=new Option(item.name+' · '+size(item.size),item.file);option.selected=chosen.includes(item.file);variants.append(option);}shown=40;renderModels();if(configLoaded)contextOptions(form.elements.model.value,form.elements.context.value);}
+async function refreshModels(){modelData=await api('models');const variants=el('wb-tune-models'),chosen=[...variants.selectedOptions].map(o=>o.value);variants.replaceChildren();for(const item of modelData.local.filter(m=>!m.role||m.role==='model')){const option=new Option(item.name+' · '+size(item.size),item.file);option.selected=chosen.includes(item.file);variants.append(option);}shown=40;renderModels();if(configLoaded)contextOptions(form.elements.model.value,form.elements.context.value);}
 function renderModels(){
  if(!modelData)return;const q=el('wb-model-search').value.toLowerCase(),filter=el('wb-model-filter').value;
  const local=modelData.local.filter(x=>(x.name+' '+x.file).toLowerCase().includes(q)).map(x=>({...x,local:true}));
@@ -123,12 +126,22 @@ function renderModels(){
  const list=[...(filter!=='catalog'?local:[]),...(filter!=='local'?catalog:[])];
  el('wb-model-summary').textContent=`На диске: ${modelData.local.length} · В каталоге: ${modelData.catalog.models.length} репозиториев · Найдено: ${list.length}`;
  const container=el('wb-model-list');container.replaceChildren();for(const item of list.slice(0,shown)){
- const card=document.createElement('article');card.className='model-card'+(item.file===state?.cfg.model?' selected':'');const text=document.createElement('div'),tags=document.createElement('div');tags.className='model-tags';tags.textContent=item.local?'На диске'+(item.file===state?.cfg.model?' · выбрана':''):(item.official?'PrismML':'Сообщество')+' · '+item.files.length+' GGUF';const title=document.createElement('strong');title.textContent=item.name;const info=document.createElement('p');info.textContent=item.local?`${size(item.size)} · максимум ${item.maximum?item.maximum.toLocaleString('ru-RU'):'не прочитан'} токенов\n${item.file}`:(item.uncensored?'Uncensored · ':'')+'Выбери квантизацию и скачай все части модели';text.append(tags,title,info);const button=document.createElement('button');button.textContent=item.local?(item.file===state?.cfg.model?'Выбрана':'Выбрать'):'Файлы и скачивание';button.disabled=item.local&&item.file===state?.cfg.model;button.onclick=action(async()=>{if(item.local){const draft=readConfig();await api('select-model',{file:item.file});await refreshState();loadConfig({...state.cfg,...draft,model:item.file,modelDirs:state.cfg.modelDirs,selectedProfileId:editingProfileId});syncArgumentField('model');markChanged();renderProfileState();renderModels();navigate('config');message('Модель добавлена в настройки. Сохрани профиль и запусти сервер.');}else await openRepo(item.id);});card.append(text,button);container.append(card);}
+ const card=document.createElement('article');card.className='model-card'+(item.file===state?.cfg.model?' selected':'');const text=document.createElement('div'),tags=document.createElement('div');tags.className='model-tags';tags.textContent=item.local?({projector:'Проектор зрения',draft:'DFlash · draft',model:'На диске'})[item.role||'model']+(item.file===state?.cfg.model?' · выбрана':''):(item.official?'PrismML':'Сообщество')+' · '+item.files.length+' GGUF';const title=document.createElement('strong');title.textContent=item.name;const info=document.createElement('p');info.textContent=item.local?`${size(item.size)} · максимум ${item.maximum?item.maximum.toLocaleString('ru-RU'):'не прочитан'} токенов\n${item.file}`:(item.uncensored?'Uncensored · ':'')+'Выбери квантизацию и скачай все части модели';text.append(tags,title,info);const button=document.createElement('button');button.textContent=item.local?(item.role==='projector'?'Подключить проектор':item.role==='draft'?'Подключить DFlash':item.file===state?.cfg.model?'Выбрана':'Выбрать'):'Файлы и скачивание';button.disabled=item.local&&item.file===state?.cfg.model;button.onclick=action(async()=>{if(item.local){if(item.role==='projector'||item.role==='draft'){attachCompanion(item);return;}const draft=readConfig();await api('select-model',{file:item.file});await refreshState();loadConfig({...state.cfg,...draft,model:item.file,modelDirs:state.cfg.modelDirs,selectedProfileId:editingProfileId});syncArgumentField('model');markChanged();renderProfileState();renderModels();navigate('config');message('Модель добавлена в настройки. Сохрани профиль и запусти сервер.');}else await openRepo(item.id);});card.append(text,button);container.append(card);}
  el('wb-model-more').hidden=list.length<=shown;
+}
+function attachCompanion(item){
+ if(form.elements.serverMode.value==='router')throw Error('Для роутера помести совместимый проектор рядом с основной моделью в отдельной подпапке. Индивидуальные draft-настройки задаются в пресетах самого роутера.');
+ if(!exactArguments){argumentRows=splitArguments(canonicalArguments(readConfig()));exactArguments=true;}
+ const keys=item.role==='projector'?['--mmproj']:['-md','--model-draft','--spec-type'];
+ argumentRows=argumentRows.filter(r=>!keys.includes(r.key.split('=')[0]));
+ argumentRows.push({key:keys[0],value:item.file,enabled:true});
+ if(item.role==='draft')argumentRows.push({key:'--spec-type',value:'draft-dflash',enabled:true});
+ renderArguments();markChanged();navigate('config');configTab('arguments');
+ message(item.role==='draft'?'DFlash добавлен в параметры. Требуются совместимые основная модель и сборка PrismML. Ускорение зависит от задачи; автоматического применения нет.':'Проектор добавлен в параметры. Проверь совместимость с основной моделью и сохрани профиль.');
 }
 async function openRepo(repo){
  el('wb-repo-panel').hidden=false;el('wb-repo-title').textContent=repo;el('wb-repo-files').textContent='Загрузка списка файлов…';el('wb-repo-panel').scrollIntoView({block:'start'});
- const result=await api('files?repo='+encodeURIComponent(repo));const box=el('wb-repo-files');box.replaceChildren();for(const file of result.files){if(/-0*(?:[2-9]|[1-9]\d+)-of-\d+\.gguf$/i.test(file.name))continue;const row=document.createElement('div');row.className='model-card';const text=document.createElement('div');text.textContent=file.name+' · '+size(file.size);const b=document.createElement('button');b.textContent=/-of-\d+\.gguf$/i.test(file.name)?'Скачать все части':'Скачать';b.onclick=action(()=>job('download',{repo,file:file.name}));row.append(text,b);box.append(row);}if(!box.children.length)box.textContent='GGUF не найдены.';
+ const result=await api('files?repo='+encodeURIComponent(repo));const box=el('wb-repo-files');box.replaceChildren();for(const file of result.files){if(/-0*(?:[2-9]|[1-9]\d+)-of-\d+\.gguf$/i.test(file.name))continue;const row=document.createElement('div');row.className='model-card';const text=document.createElement('div');text.textContent=({projector:'Проектор для изображений · ',draft:'DFlash: вспомогательный draft · ',model:'Основная модель · '})[file.role||'model']+file.name+' · '+size(file.size);const b=document.createElement('button');b.textContent=/-of-\d+\.gguf$/i.test(file.name)?'Скачать все части':'Скачать';b.onclick=action(()=>job('download',{repo,file:file.name}));row.append(text,b);box.append(row);}if(!box.children.length)box.textContent='GGUF не найдены.';
 }
 function clientInput(){const f=new FormData(el('wb-client-form')),v=Object.fromEntries(f);v.context=Number(v.context);v.output=Number(v.output);return v;}
 async function previewClient(){const value=await api('client-preview',clientInput());clientSummary(value);return value;}

@@ -247,7 +247,13 @@ pub async fn run(
     id: u64,
     cancel: &CancellationToken,
 ) -> Result<Value> {
+    if cancel.is_cancelled() {
+        bail!("Автоподбор отменён до запуска")
+    }
     let cfg = app.settings()?;
+    if cfg["serverMode"] == "router" {
+        bail!("Для автоподбора выберите режим одной модели")
+    }
     let policy = body["qualityPolicy"].as_str().unwrap_or("preserve");
     if !["preserve", "allow-kv", "allow-all"].contains(&policy) {
         bail!("Неизвестный режим сохранения параметров")

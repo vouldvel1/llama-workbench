@@ -94,6 +94,9 @@ fn settings(app: &App, body: &Value) -> Result<Options> {
             .collect::<Result<Vec<_>>>()?
     };
     for (name, cfg) in &configs {
+        if cfg["serverMode"] == "router" {
+            bail!("Для бенчмарка выберите режим одной модели")
+        }
         let maximum = if num(cfg, "context", 0) == 0 {
             gguf::metadata(text(cfg, "model"))?["maximum"]
                 .as_u64()

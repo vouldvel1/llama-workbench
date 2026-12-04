@@ -336,6 +336,7 @@ async fn cancelled_autotune_restores_running_server_without_selecting_profile() 
     process::start(&app, &cfg, &CancellationToken::new())
         .await
         .unwrap();
+    let original_pid = process::owned(&app).unwrap()["process_id"].clone();
     let cancelled = CancellationToken::new();
     cancelled.cancel();
     assert!(
@@ -343,7 +344,7 @@ async fn cancelled_autotune_restores_running_server_without_selecting_profile() 
             .await
             .is_err()
     );
-    assert!(process::owned(&app).is_some());
+    assert_eq!(process::owned(&app).unwrap()["process_id"], original_pid);
     assert_eq!(app.settings().unwrap(), cfg);
     process::stop(&app).await.unwrap();
 }
@@ -441,10 +442,22 @@ async fn range_download_is_exact_and_bad_hash_is_never_published() {
     });
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
+    let redirects = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let counter = redirects.clone();
     let server = tokio::spawn(async move {
-        axum::serve(listener, Router::new().route("/file", route))
-            .await
-            .unwrap()
+        let source = get(move || {
+            let counter = counter.clone();
+            async move {
+                counter.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                axum::response::Redirect::temporary("/cdn")
+            }
+        });
+        axum::serve(
+            listener,
+            Router::new().route("/file", source).route("/cdn", route),
+        )
+        .await
+        .unwrap()
     });
     let home = Sandbox::new();
     let app = Arc::new(App::new(home.0.clone()).unwrap());
@@ -463,6 +476,11 @@ async fn range_download_is_exact_and_bad_hash_is_never_published() {
     .await
     .unwrap();
     assert_eq!(std::fs::read(&dest).unwrap(), *data);
+    assert_eq!(
+        redirects.load(std::sync::atomic::Ordering::Relaxed),
+        3,
+        "Each range must refresh the source redirect"
+    );
     let bad = home.0.join("bad.gguf");
     assert!(
         download::fetch(

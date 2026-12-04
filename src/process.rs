@@ -225,7 +225,17 @@ pub async fn start(app: &App, cfg: &Value, cancel: &CancellationToken) -> Result
     if !Path::new(&p.executable).is_file() {
         bail!("Не найден llama-server: {}", p.executable)
     }
-    if !cfg["launch"]["argsOverride"].is_array() && !Path::new(config::text(cfg, "model")).is_file()
+    if cfg["serverMode"] == "router" {
+        let help = output(&p.executable, &["--help"]).await?;
+        if !help.contains("--models-dir") {
+            bail!(
+                "Эта сборка llama-server не поддерживает роутер --models-dir. Соберите актуальную llama.cpp."
+            )
+        }
+    }
+    if cfg["serverMode"] != "router"
+        && !cfg["launch"]["argsOverride"].is_array()
+        && !Path::new(config::text(cfg, "model")).is_file()
     {
         bail!("Не найдена модель")
     }
