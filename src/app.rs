@@ -404,6 +404,9 @@ impl App {
                 )
             }
             "benchmarks" => Ok(json!({"reports":crate::benchmark::history(self)})),
+            "changelog" => Ok(
+                json!({"version":env!("CARGO_PKG_VERSION"),"text":include_str!("../CHANGELOG.md")}),
+            ),
             "activity" => Ok(process::activity(self).await),
             "logs" => self.log_tail(),
             "hardware" => install::hardware().await,

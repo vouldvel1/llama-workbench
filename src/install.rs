@@ -1047,22 +1047,47 @@ pub async fn update(app: &Arc<App>, b: &Value, id: u64) -> Result<Value> {
     let manifest = stage.join("apply.json");
     config::write(
         &manifest,
-        &json!({"home":app.home,"source":exe,"pid":std::process::id(),"fingerprint":process::fingerprint(std::process::id()),"site":app.is_server.load(std::sync::atomic::Ordering::Relaxed),"port":config::read(app.data.join("site-state.json")).ok().map(|s|s["port"].clone()).unwrap_or(json!(8090))}),
+        &json!({"id":id,"version":r["tag_name"],"data":app.data,"home":app.home,"source":exe,"pid":std::process::id(),"fingerprint":process::fingerprint(std::process::id()),"site":app.is_server.load(std::sync::atomic::Ordering::Relaxed),"port":config::read(app.data.join("site-state.json")).ok().map(|s|s["port"].clone()).unwrap_or(json!(8090))}),
     )?;
+    config::write(
+        app.data.join("update-state.json"),
+        &json!({"id":id,"job":id,"status":"running","version":r["tag_name"],"stage":"restart"}),
+    )?;
+    app.log(
+        id,
+        "Архив проверен. Передача обновления отдельному процессу…",
+    )
+    .await;
     process::command(&exe)
         .args(["apply-update", &manifest.to_string_lossy()])
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .spawn()?;
-    config::write(
-        app.data.join("update-state.json"),
-        &json!({"status":"running","version":r["tag_name"],"stage":"restart"}),
-    )?;
     app.shutdown.cancel();
     Ok(json!({"updating":true}))
 }
 pub async fn apply_update(file: &Path) -> Result<()> {
+    let result = apply_update_inner(file).await;
+    if let Err(error) = &result
+        && let Ok(manifest) = config::read(file)
+    {
+        let data = update_data(&manifest).join("update-state.json");
+        let _ = config::write(
+            data,
+            &json!({"status":"error","stage":"apply","error":error.to_string(),"endedAt":config::now()}),
+        );
+    }
+    result
+}
+fn update_data(manifest: &Value) -> PathBuf {
+    if text(manifest, "data").is_empty() {
+        PathBuf::from(text(manifest, "home")).join("llama-manager/data")
+    } else {
+        PathBuf::from(text(manifest, "data"))
+    }
+}
+async fn apply_update_inner(file: &Path) -> Result<()> {
     let m = config::read(file)?;
     let home = fs::canonicalize(Path::new(text(&m, "home")))?;
     let source = fs::canonicalize(Path::new(text(&m, "source")))?;
@@ -1071,12 +1096,12 @@ pub async fn apply_update(file: &Path) -> Result<()> {
     }
     let pid = num(&m, "pid", 0) as u32;
     for _ in 0..300 {
-        if process::fingerprint(pid).is_none() {
+        if !process::fingerprint(pid).is_some_and(|fp| process::matches(&m, &fp)) {
             break;
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
-    if process::fingerprint(pid).is_some() {
+    if process::fingerprint(pid).is_some_and(|fp| process::matches(&m, &fp)) {
         bail!("Предыдущая программа ещё работает")
     }
     let dest = home.join(executable("llama-workbench"));
@@ -1103,7 +1128,6 @@ pub async fn apply_update(file: &Path) -> Result<()> {
             let saved = backup.join(name);
             if old {
                 fs::create_dir_all(saved.parent().unwrap())?;
-                fs::copy(&target, &saved)?;
             }
             fs::create_dir_all(target.parent().unwrap())?;
             let temp = target.with_extension("wb-update");
@@ -1118,7 +1142,17 @@ pub async fn apply_update(file: &Path) -> Result<()> {
                     fs::set_permissions(&temp, fs::Permissions::from_mode(0o755))?;
                 }
             }
-            fs::rename(&temp, &target)?;
+            // A running Windows console can still map the old executable.
+            // Rename it aside instead of replacing its mapped file in place.
+            if old {
+                fs::rename(&target, &saved)?;
+            }
+            if let Err(error) = fs::rename(&temp, &target) {
+                if old {
+                    let _ = fs::rename(&saved, &target);
+                }
+                return Err(error.into());
+            }
             written.push((name.clone(), old));
         }
         Ok(())
@@ -1126,7 +1160,8 @@ pub async fn apply_update(file: &Path) -> Result<()> {
     if let Err(e) = replaced {
         for (name, old) in written.iter().rev() {
             if *old {
-                let _ = fs::copy(backup.join(name), home.join(name));
+                let _ = fs::remove_file(home.join(name));
+                let _ = fs::rename(backup.join(name), home.join(name));
             } else {
                 let _ = fs::remove_file(home.join(name));
             }
@@ -1134,8 +1169,8 @@ pub async fn apply_update(file: &Path) -> Result<()> {
         return Err(e);
     }
     config::write(
-        home.join("llama-manager/data/update-state.json"),
-        &json!({"status":"done","endedAt":config::now()}),
+        update_data(&m).join("update-state.json"),
+        &json!({"id":m["id"],"version":m["version"].as_str().unwrap_or(env!("CARGO_PKG_VERSION")),"status":"done","endedAt":config::now()}),
     )?;
     if m["site"] == true {
         process::command(&dest)
@@ -1146,6 +1181,9 @@ pub async fn apply_update(file: &Path) -> Result<()> {
                 &num(&m, "port", 8090).to_string(),
                 "web",
             ])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
             .spawn()?;
     }
     Ok(())

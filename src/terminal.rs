@@ -308,25 +308,302 @@ fn pause() {
     println!("\nEnter — продолжить");
     let _ = io::stdin().read_line(&mut String::new());
 }
-fn edit_json(app: &App, label: &str, value: &Value) -> Result<Value> {
-    let dir = app.data.join("drafts");
-    std::fs::create_dir_all(&dir)?;
-    let file = dir.join(format!("{}-{}.json", label, config::now()));
-    config::write(&file, value)?;
-    let editor = std::env::var("VISUAL")
-        .or_else(|_| std::env::var("EDITOR"))
-        .unwrap_or_else(|_| {
-            if cfg!(windows) {
-                "notepad.exe".into()
-            } else {
-                "nano".into()
-            }
-        });
-    let status = std::process::Command::new(editor).arg(&file).status()?;
-    if !status.success() {
-        bail!("Редактор завершился с ошибкой")
+fn field_label(key: &str) -> &str {
+    match key {
+        "server" => "Программа сервера",
+        "model" => "Модель",
+        "context" => "Контекст",
+        "threads" => "Потоки CPU",
+        "port" => "Порт",
+        "backend" => "Ускорение",
+        "launch" => "Параметры запуска",
+        "env" => "Переменные окружения",
+        "extraArgs" | "appendArgs" => "Дополнительные аргументы",
+        "argsOverride" => "Полная команда",
+        "argRows" => "Строки команды",
+        "profile" => "Базовый профиль",
+        "modelDirs" => "Папки моделей",
+        "downloadDir" => "Папка загрузок",
+        "client" => "Приложение",
+        "baseURL" => "Адрес API",
+        "apiKey" => "Ключ API",
+        "output" => "Вывод токенов",
+        "directory" => "Папка проекта",
+        "name" => "Название",
+        "changes" => "Изменения",
+        "batch" => "Batch",
+        "ub" => "Microbatch",
+        "fa" => "Flash Attention",
+        "gpuLayers" => "Слоёв на GPU",
+        "kvK" => "Кэш K",
+        "kvV" => "Кэш V",
+        "parallel" => "Параллельные слоты",
+        "file" => "Файл",
+        "message" => "Результат",
+        "id" => "Идентификатор",
+        _ => key,
     }
-    config::read(file)
+}
+fn field_value(value: &Value) -> String {
+    match value {
+        Value::Object(o) => format!("{} параметров", o.len()),
+        Value::Array(a) => format!("{} элементов", a.len()),
+        Value::String(s) => s.clone(),
+        Value::Bool(b) => if *b {
+            "Включено"
+        } else {
+            "Выключено"
+        }
+        .into(),
+        Value::Null => "Не задано".into(),
+        _ => value.to_string(),
+    }
+}
+fn edit_fields(label: &str, value: &Value) -> Result<Value> {
+    let mut v = value.clone();
+    loop {
+        if !v.is_object() && !v.is_array() {
+            if label == "client" {
+                if let Some(i) = menu(
+                    "Приложение",
+                    &[
+                        "OpenCode 2.x".into(),
+                        "OpenCode 1.x".into(),
+                        "Hermes".into(),
+                        "Другой клиент".into(),
+                    ],
+                )? {
+                    v = json!(["opencode2", "opencode1", "hermes", "generic"][i]);
+                }
+                return Ok(v);
+            }
+            if v.is_boolean() {
+                v = json!(v != true);
+                return Ok(v);
+            }
+            let input = ask(field_label(label), &field_value(&v))?;
+            return Ok(if v.is_number() {
+                json!(input.parse::<u64>()?)
+            } else {
+                json!(input)
+            });
+        }
+        let keys = if let Some(o) = v.as_object() {
+            o.keys().cloned().collect::<Vec<_>>()
+        } else {
+            (0..v.as_array().unwrap().len())
+                .map(|i| i.to_string())
+                .collect()
+        };
+        let mut items = vec!["Готово".into(), "Добавить".into()];
+        items.extend(keys.iter().map(|k| {
+            let value = if v.is_array() {
+                &v[k.parse::<usize>().unwrap()]
+            } else {
+                &v[k]
+            };
+            format!(
+                "{}: {}",
+                if v.is_array() {
+                    format!("Элемент {}", k.parse::<usize>().unwrap() + 1)
+                } else {
+                    field_label(k).to_owned()
+                },
+                field_value(value)
+            )
+        }));
+        let Some(i) = menu(field_label(label), &items)? else {
+            return Ok(v);
+        };
+        if i == 0 {
+            return Ok(v);
+        }
+        if i == 1 {
+            let key = if v.is_object() {
+                ask("Имя параметра", "")?
+            } else {
+                String::new()
+            };
+            if v.is_object() && key.is_empty() {
+                continue;
+            }
+            let new = if v.is_array() && label == "autotune-custom" {
+                json!({"name":"Мой вариант","changes":{}})
+            } else {
+                let Some(t) = menu(
+                    "Тип значения",
+                    &[
+                        "Текст".into(),
+                        "Число".into(),
+                        "Переключатель".into(),
+                        "Группа параметров".into(),
+                        "Список".into(),
+                    ],
+                )?
+                else {
+                    continue;
+                };
+                match t {
+                    0 => json!(ask("Значение", "")?),
+                    1 => json!(ask("Число", "0")?.parse::<u64>()?),
+                    2 => json!(true),
+                    3 => json!({}),
+                    _ => json!([]),
+                }
+            };
+            if let Some(a) = v.as_array_mut() {
+                a.push(new);
+            } else {
+                v[&key] = new;
+            }
+            continue;
+        }
+        let key = &keys[i - 2];
+        let old = if v.is_array() {
+            v[key.parse::<usize>().unwrap()].clone()
+        } else {
+            v[key].clone()
+        };
+        match menu(
+            "Действие",
+            &["Изменить".into(), "Удалить".into(), "Назад".into()],
+        )? {
+            Some(0) => {
+                let changed = edit_fields(key, &old)?;
+                if v.is_array() {
+                    v[key.parse::<usize>().unwrap()] = changed;
+                } else {
+                    v[key] = changed;
+                }
+            }
+            Some(1) => {
+                if let Some(a) = v.as_array_mut() {
+                    a.remove(key.parse::<usize>().unwrap());
+                } else {
+                    v.as_object_mut().unwrap().remove(key);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+fn print_fields(v: &Value, depth: usize) {
+    if depth > 3 {
+        return;
+    }
+    if let Some(o) = v.as_object() {
+        for (k, value) in o {
+            if ["cfg", "text", "value"].contains(&k.as_str()) {
+                continue;
+            }
+            println!(
+                "{}{}: {}",
+                "  ".repeat(depth),
+                field_label(k),
+                field_value(value)
+            );
+            if value.is_object() || value.is_array() {
+                print_fields(value, depth + 1);
+            }
+        }
+    } else if let Some(a) = v.as_array() {
+        for value in a {
+            if value.is_object() || value.is_array() {
+                print_fields(value, depth + 1);
+            } else {
+                println!("{}• {}", "  ".repeat(depth), field_value(value));
+            }
+        }
+    } else {
+        println!("{}", field_value(v));
+    }
+}
+fn notes_lines(text: &str, width: usize) -> Vec<String> {
+    let mut lines = vec![];
+    for raw in text.lines() {
+        let raw = raw.trim().trim_start_matches('#').trim();
+        if raw.is_empty() {
+            lines.push(String::new());
+            continue;
+        }
+        let mut line = String::new();
+        for word in raw.split_whitespace() {
+            if !line.is_empty()
+                && UnicodeWidthStr::width(line.as_str()) + 1 + UnicodeWidthStr::width(word) > width
+            {
+                lines.push(line);
+                line = String::new();
+            }
+            if !line.is_empty() {
+                line.push(' ');
+            }
+            line.push_str(word);
+        }
+        lines.push(line);
+    }
+    lines
+}
+fn show_notes(title_text: &str, notes: &str) -> Result<()> {
+    let width = terminal::size()?.0.saturating_sub(6).max(20) as usize;
+    let lines = notes_lines(notes, width);
+    let _ = menu(title_text, &lines)?;
+    Ok(())
+}
+async fn update_menu(app: Arc<App>) -> Result<()> {
+    let mut info = app
+        .get("updates", &Default::default())
+        .await
+        .unwrap_or_else(|e| json!({"error":e.to_string()}));
+    loop {
+        let release = &info["release"];
+        let heading = if release.is_object() {
+            format!(
+                "Обновление Workbench\nУстановлена {} · последняя {}",
+                text(release, "current"),
+                text(release, "latest")
+            )
+        } else {
+            format!("Обновление Workbench\n{}", text(&info, "error"))
+        };
+        match menu(
+            &heading,
+            &[
+                "Изменения нового выпуска".into(),
+                "История установленных версий".into(),
+                "Проверить ещё раз".into(),
+                if release["available"] == true {
+                    "Установить обновление".into()
+                } else {
+                    "Обновлений для установки нет".into()
+                },
+                "Назад".into(),
+            ],
+        )? {
+            Some(0) => show_notes(
+                "Что изменилось · Esc назад",
+                if text(release, "notes").is_empty() {
+                    "Описание выпуска недоступно."
+                } else {
+                    text(release, "notes")
+                },
+            )?,
+            Some(1) => {
+                let history = app.get("changelog", &Default::default()).await?;
+                show_notes("История изменений · Esc назад", text(&history, "text"))?;
+            }
+            Some(2) => {
+                info = app
+                    .get("updates", &Default::default())
+                    .await
+                    .unwrap_or_else(|e| json!({"error":e.to_string()}))
+            }
+            Some(3) if release["available"] == true => {
+                return execute(app, "update", json!({"version":release["latest"]})).await;
+            }
+            Some(3) => {}
+            _ => return Ok(()),
+        }
+    }
 }
 pub async fn result(app: Arc<App>, value: Value) -> Result<()> {
     if let Some(id) = value["job"].as_u64() {
@@ -335,6 +612,18 @@ pub async fn result(app: Arc<App>, value: Value) -> Result<()> {
         let mut printed = 0;
         let mut previous = 0;
         loop {
+            if let Ok(update) = config::read(app.data.join("update-state.json"))
+                && update["job"] == id
+                && update["status"] == "running"
+                && update["stage"] == "restart"
+            {
+                drop(_raw);
+                println!(
+                    "Файлы проверены. Применяется обновление — эта консоль завершает работу. После завершения открой Workbench снова."
+                );
+                app.shutdown.cancel();
+                return Ok(());
+            }
             let state = app.get("state", &Default::default()).await?;
             let Some(job) = state["jobs"]
                 .as_array()
@@ -391,7 +680,17 @@ pub async fn result(app: Arc<App>, value: Value) -> Result<()> {
                         print!("{}\r\n", line.as_str().unwrap_or(""));
                     }
                 }
-                print!("\r\nc / Esc — отменить; + / − — соединения\r\n");
+                if job["cancellable"] == true {
+                    print!("\r\nc / Esc — отменить\r\n");
+                }
+                if job["kind"] == "download" {
+                    print!("+ / − — число соединений\r\n");
+                }
+                if job["kind"] == "update" {
+                    print!(
+                        "После проверки файлов программа перезапустится. Модель продолжает работу.\r\n"
+                    );
+                }
                 io::stdout().flush()?;
             }
             if job["status"] != "running" {
@@ -399,10 +698,17 @@ pub async fn result(app: Arc<App>, value: Value) -> Result<()> {
                     bail!("{}", text(job, "error"))
                 }
                 drop(_raw);
+                if job["result"]["updating"] == true {
+                    println!(
+                        "Обновление подготовлено. Эта консоль закроется, чтобы применить новую версию. После завершения открой Workbench снова."
+                    );
+                    app.shutdown.cancel();
+                    return Ok(());
+                }
                 if job["kind"] == "benchmark" {
                     benchmark_summary(&job["result"]);
                 } else {
-                    println!("{}", serde_json::to_string_pretty(&job["result"])?);
+                    print_fields(&job["result"], 0);
                 }
                 return Ok(());
             }
@@ -430,7 +736,7 @@ pub async fn result(app: Arc<App>, value: Value) -> Result<()> {
             tokio::time::sleep(Duration::from_millis(500)).await;
         }
     } else {
-        println!("{}", serde_json::to_string_pretty(&value)?);
+        print_fields(&value, 0);
         Ok(())
     }
 }
@@ -446,7 +752,7 @@ fn bytes(n: f64) -> String {
     }
     format!("{n:.2} {unit}")
 }
-fn edit_config(app: &App, cfg: &Value) -> Result<Option<Value>> {
+fn edit_config(_app: &App, cfg: &Value) -> Result<Option<Value>> {
     let mut cfg = config::materialize(cfg);
     let fields = [
         ("server", "llama-server"),
@@ -486,7 +792,7 @@ fn edit_config(app: &App, cfg: &Value) -> Result<Option<Value>> {
             [
                 "Любые аргументы · добавить, отключить, удалить",
                 "Переменные ускорителя",
-                "Все настройки JSON",
+                "Все настройки · поля и списки",
                 "Готово",
             ]
             .map(str::to_owned),
@@ -541,11 +847,11 @@ fn edit_config(app: &App, cfg: &Value) -> Result<Option<Value>> {
             continue;
         }
         if i == fields.len() + 1 {
-            cfg["launch"]["env"] = edit_json(app, "environment", &cfg["launch"]["env"])?;
+            cfg["launch"]["env"] = edit_fields("environment", &cfg["launch"]["env"])?;
             continue;
         }
         if i == fields.len() + 2 {
-            cfg = edit_json(app, "config", &cfg)?;
+            cfg = edit_fields("config", &cfg)?;
             continue;
         }
         if !cfg["launch"]["argsOverride"].is_array() {
@@ -653,7 +959,7 @@ async fn profiles(app: Arc<App>) -> Result<()> {
     let mut items = vec![
         "Создать профиль из текущего конфига".into(),
         "Изменить все параметры и произвольные аргументы".into(),
-        "Импорт профиля JSON".into(),
+        "Импорт профиля из файла".into(),
     ];
     let profiles = state["profiles"].as_array().cloned().unwrap_or_default();
     items.extend(profiles.iter().map(|p| {
@@ -692,7 +998,7 @@ async fn profiles(app: Arc<App>) -> Result<()> {
         )
         .await
     } else if i == 2 {
-        let path = ask("Путь к профилю JSON", "")?;
+        let path = ask("Путь к файлу профиля", "")?;
         let b = config::read(config::clean(&app.home, &path))?;
         execute(
             app,
@@ -823,6 +1129,101 @@ async fn models(app: Arc<App>) -> Result<()> {
     };
     execute(app,"download",json!({"repo":repo,"file":files[i]["name"],"connections":ask("Соединения · любое положительное число","8")?.parse::<u64>()?})).await
 }
+fn build_menu(app: &App, body: &Value) -> Result<Option<Value>> {
+    let mut b = body.clone();
+    if b["parallel"].is_null() {
+        b["parallel"] = json!(4);
+    }
+    if b["cmakeArgs"].is_string() {
+        b["cmakeArgs"] = json!(
+            text(&b, "cmakeArgs")
+                .lines()
+                .filter(|s| !s.trim().is_empty())
+                .collect::<Vec<_>>()
+        );
+    }
+    if b["cmakeArgs"].is_null() {
+        b["cmakeArgs"] = json!([]);
+    }
+    if text(&b, "installDir").is_empty() {
+        b["installDir"] = app.settings()?["installDir"].clone();
+    }
+    loop {
+        let args = b["cmakeArgs"].as_array().context("Параметры CMake")?;
+        let labels = vec![
+            format!(
+                "Ветка / тег: {}",
+                if text(&b, "ref").is_empty() {
+                    "Основная"
+                } else {
+                    text(&b, "ref")
+                }
+            ),
+            format!("Потоков сборки: {}", b["parallel"]),
+            format!("Параметры CMake: {}", args.len()),
+            format!("Папка: {}", text(&b, "installDir")),
+            "Проверить зависимости и продолжить".into(),
+            "Назад без установки".into(),
+        ];
+        let Some(i) = menu(
+            "Сборка на этом компьютере\nДополнительные настройки необязательны.",
+            &labels,
+        )?
+        else {
+            return Ok(None);
+        };
+        match i {
+            0 => {
+                let value = ask("Ветка / тег / commit · '-' для основной", text(&b, "ref"))?;
+                b["ref"] = json!(if value == "-" { String::new() } else { value });
+            }
+            1 => {
+                b["parallel"] = json!(
+                    ask("Число потоков сборки", &num(&b, "parallel", 4).to_string())?
+                        .parse::<u64>()?
+                )
+            }
+            2 => loop {
+                let args = b["cmakeArgs"].as_array().unwrap();
+                let mut items = vec!["Добавить параметр -DИМЯ=значение".into(), "Готово".into()];
+                items.extend(
+                    args.iter()
+                        .map(|a| format!("Удалить {}", a.as_str().unwrap_or(""))),
+                );
+                match menu("Дополнительные параметры CMake", &items)? {
+                    Some(0) => {
+                        let value = ask("Один параметр -DИМЯ=значение", "")?;
+                        let mut trial = b.clone();
+                        trial["cmakeArgs"]
+                            .as_array_mut()
+                            .unwrap()
+                            .push(json!(value));
+                        match crate::install::build_options(&trial) {
+                            Ok(_) => b = trial,
+                            Err(e) => {
+                                println!("{e}");
+                                pause();
+                            }
+                        }
+                    }
+                    Some(1) | None => break,
+                    Some(n) => {
+                        b["cmakeArgs"].as_array_mut().unwrap().remove(n - 2);
+                    }
+                }
+            },
+            3 => b["installDir"] = json!(ask("Папка установки", text(&b, "installDir"))?),
+            4 => match crate::install::build_options(&b) {
+                Ok(_) => return Ok(Some(b)),
+                Err(e) => {
+                    println!("{e}");
+                    pause();
+                }
+            },
+            _ => return Ok(None),
+        }
+    }
+}
 async fn setup(app: Arc<App>) -> Result<()> {
     let Some(target) = menu(
         "Установка",
@@ -892,24 +1293,86 @@ async fn setup(app: Arc<App>) -> Result<()> {
         "upstream"
     };
     let mut b = json!({"target":if target==0{"llama"}else{"opencode"},"backend":backends[backend],"source":source,"method":"source"});
-    if target == 0 && ask("Настроить ветку и параметры CMake? y/N", "n")? == "y"
-    {
-        b["ref"] = json!(ask("Ветка / тег / commit · пусто — основная", "")?);
-        b["cmakeArgs"] = json!(ask("CMake -Dпараметр=значение · необязательно", "")?);
-        b = edit_json(&app, "build", &b)?;
+    if target == 0 {
+        let Some(options) = build_menu(&app, &b)? else {
+            return Ok(());
+        };
+        b = options;
     }
-    let plan = app.post("install-plan", b).await?;
-    println!("{}", serde_json::to_string_pretty(&plan)?);
-    if plan["needsDependencies"] == true {
-        if ask("Установить указанные зависимости? y/N", "n")? == "y" {
-            execute(app, "install-dependencies", json!({"planId":plan["id"]})).await?;
+    loop {
+        let plan = app.post("install-plan", b.clone()).await?;
+        title("Проверка установки");
+        println!(
+            "Программа: {}\nУскорение: {}\nПапка: {}",
+            if plan["target"] == "llama" {
+                "llama.cpp"
+            } else {
+                "OpenCode"
+            },
+            text(&plan, "backend"),
+            text(&plan, "installDir")
+        );
+        if plan["method"] == "source" {
+            println!(
+                "Сборка: на этом компьютере\nИсточник: {}\nВетка: {}\nПотоков сборки: {}",
+                text(&plan["build"], "repository"),
+                if text(&plan["build"], "ref").is_empty() {
+                    "Основная"
+                } else {
+                    text(&plan["build"], "ref")
+                },
+                plan["build"]["parallel"]
+            );
+            for arg in plan["build"]["cmakeArgs"].as_array().unwrap() {
+                println!("  {}", arg.as_str().unwrap_or(""));
+            }
         }
-        bail!("Повторите проверку установки после зависимостей")
+        let missing = plan["needsDependencies"] == true;
+        if missing {
+            println!(
+                "Нужны зависимости: {}",
+                plan["missing"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            );
+            println!("{}", text(&plan, "dependencyScript"));
+        }
+        let label = if missing {
+            "Установить зависимости и проверить снова"
+        } else {
+            "Начать установку"
+        };
+        match menu(
+            "Продолжить установку?",
+            &[
+                label.into(),
+                "Изменить параметры".into(),
+                "Назад без установки".into(),
+            ],
+        )? {
+            Some(0) if missing => {
+                execute(
+                    app.clone(),
+                    "install-dependencies",
+                    json!({"planId":plan["id"]}),
+                )
+                .await?
+            }
+            Some(0) => return execute(app, "install", json!({"planId":plan["id"]})).await,
+            Some(1) if target == 0 => {
+                let Some(options) = build_menu(&app, &b)? else {
+                    return Ok(());
+                };
+                b = options;
+            }
+            Some(1) => continue,
+            _ => return Ok(()),
+        }
     }
-    if ask("Установить по этому плану? y/N", "n")? == "y" {
-        execute(app, "install", json!({"planId":plan["id"]})).await?;
-    }
-    Ok(())
 }
 fn tune_menu_items(options: &Value) -> Vec<String> {
     let goal = match text(options, "goal") {
@@ -948,7 +1411,7 @@ fn tune_menu_items(options: &Value) -> Vec<String> {
                 .map(Vec::len)
                 .unwrap_or(0)
         ),
-        "Дополнительно · свои варианты параметров (JSON)".into(),
+        "Дополнительно · свои варианты параметров".into(),
         "Начать подбор · временно отключит сервер от клиентов".into(),
         "Назад без запуска".into(),
     ]
@@ -1028,10 +1491,10 @@ async fn autotune_menu(app: Arc<App>) -> Result<()> {
             }
             5 => {
                 if let Some(0) = menu(
-                    "Дополнительные варианты · необязательно\nОткроется текстовый редактор JSON. Обычный подбор его не требует.",
-                    &["Открыть редактор своих вариантов".into(), "Назад".into()],
+                    "Дополнительные варианты · поля и списки",
+                    &["Настроить свои варианты".into(), "Назад".into()],
                 )? {
-                    let trials = edit_json(&app, "autotune-custom", &options["customTrials"])?;
+                    let trials = edit_fields("autotune-custom", &options["customTrials"])?;
                     if !trials.is_array() {
                         bail!("Нужен список вариантов параметров")
                     }
@@ -1093,7 +1556,16 @@ async fn benchmark_menu(app: Arc<App>) -> Result<()> {
     let mut options = json!({"prompts":[512],"output":128,"repeats":3,"profileIds":[]});
     loop {
         let labels = vec![
-            format!("Длины входа: {}", options["prompts"]),
+            format!(
+                "Длины входа: {}",
+                options["prompts"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(field_value)
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
             format!("Вывод: {} токенов", options["output"]),
             format!("Повторов: {}", options["repeats"]),
             format!(
@@ -1182,7 +1654,7 @@ async fn benchmark_menu(app: Arc<App>) -> Result<()> {
                 if let Some(j) = menu("История бенчмарков", &items)? {
                     benchmark_summary(&reports[j]);
                     println!(
-                        "JSON: {}",
+                        "Отчёт: {}",
                         app.data
                             .join("benchmarks")
                             .join(format!("{}.json", reports[j]["id"]))
@@ -1228,7 +1700,7 @@ pub async fn run(app: Arc<App>, port: u16) -> Result<()> {
             }
             .into(),
             "Обновление Workbench".into(),
-            "Операция API · все возможности без сайта".into(),
+            "История изменений".into(),
             "Бенчмарки".into(),
             "Выход".into(),
         ];
@@ -1238,7 +1710,7 @@ pub async fn run(app: Arc<App>, port: u16) -> Result<()> {
         if i == 13 {
             return Ok(());
         }
-        let action=async{match i{0|1=>{let route=if i==1{"restart"}else if running{"stop"}else{"start"};let active=app.get("activity",&Default::default()).await?;let interrupt=if active["active"]==true{ask("Есть активный запрос. Прервать его? y/N","n")?=="y"}else{false};if active["active"]==true&&!interrupt{return Ok(())}execute(app.clone(),route,json!({"interrupt":interrupt})).await},2=>models(app.clone()).await,3=>profiles(app.clone()).await,4=>setup(app.clone()).await,5=>autotune_menu(app.clone()).await,6=>{let m=monitor::start(app.clone());let _raw=Raw::new()?;loop{title("Монитор · Esc назад");let s=m.read().await.snapshot.clone();print!("{}\r\nСейчас: {}  Мин: {}  Макс: {} ток/с\r\nPrefill: {} ток/с\r\nКонтекст: {} / {}\r\nСтатус: {}\r\n",text(&s["model"],"name"),s["current"],s["minimum"],s["maximum"],s["prefill"],s["context"]["used"],s["context"]["capacity"],s["status"]);io::stdout().flush()?;if event::poll(Duration::from_millis(500))?&& let Event::Key(k)=event::read()?&& k.code==KeyCode::Esc{break}}Ok(())},7=>logs(&app,true).await,8=>{let opts=edit_json(&app,"client",&json!({"client":"opencode2","model":"local-model","baseURL":format!("http://127.0.0.1:{}/v1",num(&state["cfg"],"port",8080)),"context":num(&state["cfg"],"context",16384),"output":4096,"apiKey":"local"}))?;let preview=app.post("client-preview",opts.clone()).await?;println!("{}",text(&preview,"text"));if ask("Сохранить? y/N","n")?=="y"{execute(app.clone(),"client-save",opts).await?;}Ok(())},9=>{if site{process::stop_site(&app).await}else{process::start_site(&app,"0.0.0.0",port).await}},12=>benchmark_menu(app.clone()).await,10=>{let info=app.get("updates",&Default::default()).await?;println!("{}",serde_json::to_string_pretty(&info)?);if ask("Обновить? y/N","n")?=="y"{execute(app.clone(),"update",json!({})).await?;}Ok(())},_=>{let route=ask("Операция API (GET без тела / POST с JSON)","state")?;if ask("POST с JSON? y/N","n")?=="y"{let b=edit_json(&app,"request",&json!({}))?;execute(app.clone(),&route,b).await}else{println!("{}",serde_json::to_string_pretty(&app.get(&route,&Default::default()).await?)?);Ok(())}}}}.await;
+        let action=async{match i{0|1=>{let route=if i==1{"restart"}else if running{"stop"}else{"start"};let active=app.get("activity",&Default::default()).await?;let interrupt=if active["active"]==true{ask("Есть активный запрос. Прервать его? y/N","n")?=="y"}else{false};if active["active"]==true&&!interrupt{return Ok(())}execute(app.clone(),route,json!({"interrupt":interrupt})).await},2=>models(app.clone()).await,3=>profiles(app.clone()).await,4=>setup(app.clone()).await,5=>autotune_menu(app.clone()).await,6=>{let m=monitor::start(app.clone());let _raw=Raw::new()?;loop{title("Монитор · Esc назад");let s=m.read().await.snapshot.clone();print!("{}\r\nСейчас: {}  Мин: {}  Макс: {} ток/с\r\nPrefill: {} ток/с\r\nКонтекст: {} / {}\r\nСтатус: {}\r\n",text(&s["model"],"name"),s["current"],s["minimum"],s["maximum"],s["prefill"],s["context"]["used"],s["context"]["capacity"],text(&s,"status"));io::stdout().flush()?;if event::poll(Duration::from_millis(500))?&& let Event::Key(k)=event::read()?&& k.code==KeyCode::Esc{break}}Ok(())},7=>logs(&app,true).await,8=>{let opts=edit_fields("client",&json!({"client":"opencode2","model":"local-model","baseURL":format!("http://127.0.0.1:{}/v1",num(&state["cfg"],"port",8080)),"context":num(&state["cfg"],"context",16384),"output":4096,"apiKey":"local"}))?;let preview=app.post("client-preview",opts.clone()).await?;print_fields(&opts,0);println!("{}",text(&preview,"note"));if ask("Сохранить? y/N","n")?=="y"{execute(app.clone(),"client-save",opts).await?;}Ok(())},9=>{if site{process::stop_site(&app).await}else{process::start_site(&app,"0.0.0.0",port).await}},12=>benchmark_menu(app.clone()).await,10=>update_menu(app.clone()).await,_=>{let history=app.get("changelog",&Default::default()).await?;show_notes("История изменений · Esc назад",text(&history,"text"))}}}.await;
         if let Err(e) = action {
             println!("\nОшибка: {e}");
             pause();
@@ -1252,6 +1724,20 @@ pub async fn run(app: Arc<App>, port: u16) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn changelog_is_wrapped_and_formatted_as_readable_lines() {
+        let rows = notes_lines(
+            "## 3.0.7\n\n- Исправлено сохранение профилей и обновление приложения.",
+            24,
+        );
+        assert_eq!(rows[0], "3.0.7");
+        assert!(rows.len() > 3);
+        assert!(
+            rows.iter()
+                .all(|s| UnicodeWidthStr::width(s.as_str()) <= 24)
+        );
+        assert!(!rows.join(" ").contains("##"));
+    }
     #[test]
     fn selecting_another_item_does_not_clear_the_screen() {
         let items = vec!["First".into(), "Second".into(), "Third".into()];

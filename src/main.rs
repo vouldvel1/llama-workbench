@@ -83,11 +83,8 @@ async fn main() -> Result<()> {
         Command::StopSite => process::stop_site(&app).await,
         Command::Logs { follow } => terminal::logs(&app, follow).await,
         Command::Status => {
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&app.get("state", &Default::default()).await?)?
-            );
-            Ok(())
+            let state = app.get("state", &Default::default()).await?;
+            terminal::result(app, state).await
         }
         Command::Api { route, body } => {
             let result = if let Some(file) = body {

@@ -492,6 +492,62 @@ async fn update_replaces_only_program_files_and_retains_backups_and_data() {
             .is_some()
     );
 }
+#[tokio::test]
+async fn updater_replaces_a_binary_still_mapped_by_an_old_console() {
+    let sandbox = Sandbox::new();
+    let home = &sandbox.0;
+    let fixture_cfg = fixture(&sandbox).await;
+    let binary = home.join(crate::install::executable("llama-workbench"));
+    std::fs::copy(config::text(&fixture_cfg, "server"), &binary).unwrap();
+    let mut child = process::command(&binary)
+        .args(["--port", &fixture_cfg["port"].to_string()])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let staged = home.join(".updates/mapped/extracted");
+    let mut files = crate::distribution::FILES
+        .iter()
+        .map(|s| s.to_string())
+        .collect::<Vec<_>>();
+    files.push(crate::install::executable("llama-workbench"));
+    for name in files {
+        let target = staged.join(&name);
+        std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+        std::fs::write(target, b"replacement").unwrap();
+    }
+    let manifest = home.join(".updates/mapped/apply.json");
+    config::write(&manifest,&json!({"home":home,"source":staged.join(crate::install::executable("llama-workbench")),"pid":0,"site":false,"version":"v9.0.0","id":1})).unwrap();
+    let result = crate::install::apply_update(&manifest).await;
+    let _ = child.kill().await;
+    let _ = child.wait().await;
+    result.unwrap();
+    assert_eq!(std::fs::read(binary).unwrap(), b"replacement");
+    assert_eq!(
+        config::read(home.join("llama-manager/data/update-state.json")).unwrap()["version"],
+        "v9.0.0"
+    );
+}
+#[tokio::test]
+async fn updater_failures_are_reported_instead_of_remaining_running() {
+    let sandbox = Sandbox::new();
+    let home = &sandbox.0;
+    let staged = home.join(".updates/bad/extracted");
+    std::fs::create_dir_all(&staged).unwrap();
+    let binary = staged.join(crate::install::executable("llama-workbench"));
+    std::fs::write(&binary, b"new").unwrap();
+    let manifest = home.join(".updates/bad/apply.json");
+    config::write(
+        &manifest,
+        &json!({"home":home,"source":binary,"pid":0,"site":false}),
+    )
+    .unwrap();
+    assert!(crate::install::apply_update(&manifest).await.is_err());
+    let state = config::read(home.join("llama-manager/data/update-state.json")).unwrap();
+    assert_eq!(state["status"], "error");
+    assert!(state["error"].as_str().unwrap().contains("отсутствует"));
+}
 
 #[tokio::test]
 async fn model_names_and_paths_are_strings_in_the_web_contract() {
