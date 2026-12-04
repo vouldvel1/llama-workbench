@@ -1575,7 +1575,7 @@ fn benchmark_summary(report: &Value) {
     }
 }
 async fn benchmark_menu(app: Arc<App>) -> Result<()> {
-    let mut options = json!({"prompts":[512],"output":128,"repeats":3,"profileIds":[]});
+    let mut options = json!({"prompts":[512],"output":128,"repeats":3});
     loop {
         let labels = vec![
             format!(
@@ -1590,10 +1590,6 @@ async fn benchmark_menu(app: Arc<App>) -> Result<()> {
             ),
             format!("Вывод: {} токенов", options["output"]),
             format!("Повторов: {}", options["repeats"]),
-            format!(
-                "Сравнить профили: {} выбрано",
-                options["profileIds"].as_array().unwrap().len()
-            ),
             "Запустить бенчмарк".into(),
             "История результатов".into(),
             "Назад без запуска".into(),
@@ -1626,36 +1622,6 @@ async fn benchmark_menu(app: Arc<App>) -> Result<()> {
                 )
             }
             3 => {
-                let state = app.get("state", &Default::default()).await?;
-                let profiles = state["profiles"].as_array().unwrap();
-                loop {
-                    let chosen = options["profileIds"].as_array().unwrap();
-                    let mut items =
-                        vec!["Готово · без выбора используются текущие настройки".into()];
-                    items.extend(profiles.iter().map(|p| {
-                        format!(
-                            "[{}] {}",
-                            if chosen.contains(&p["id"]) { "x" } else { " " },
-                            text(p, "name")
-                        )
-                    }));
-                    let Some(j) = menu("Сравнение профилей · до восьми", &items)?
-                    else {
-                        break;
-                    };
-                    if j == 0 {
-                        break;
-                    }
-                    let chosen = options["profileIds"].as_array_mut().unwrap();
-                    let id = &profiles[j - 1]["id"];
-                    if let Some(index) = chosen.iter().position(|v| v == id) {
-                        chosen.remove(index);
-                    } else if chosen.len() < 8 {
-                        chosen.push(id.clone());
-                    }
-                }
-            }
-            4 => {
                 if let Err(error) = crate::benchmark::validate(&app, &options) {
                     println!("{error}");
                     pause();
@@ -1676,7 +1642,7 @@ async fn benchmark_menu(app: Arc<App>) -> Result<()> {
                 println!("Отчёты: {}", app.data.join("benchmarks").display());
                 pause();
             }
-            5 => {
+            4 => {
                 let result = app.get("benchmarks", &Default::default()).await?;
                 let reports = result["reports"].as_array().unwrap();
                 let items = reports
