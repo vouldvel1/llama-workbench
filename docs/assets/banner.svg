@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="320" viewBox="0 0 1440 320" role="img" aria-labelledby="title desc">
+<title id="title">Llama Workbench</title><desc id="desc">Локальные GGUF-модели. Сайт и терминал. Один набор настроек.</desc>
+<rect width="1440" height="320" rx="24" fill="#111718"/>
+<rect x="1" y="1" width="1438" height="318" rx="23" fill="none" stroke="#344149"/>
+<path d="M1090 1v318M1230 1v318M1 250h1438" stroke="#233039" fill="none"/>
+<rect x="64" y="72" width="112" height="112" rx="24" fill="#1c2933" stroke="#60748a"/>
+<path d="m94 109 20 18-20 18m35 0h25" stroke="#b5c8dc" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<text x="212" y="130" font-family="Segoe UI,Arial,sans-serif" font-size="62" font-weight="700" fill="#edf2f7">Llama Workbench</text>
+<text x="214" y="180" font-family="Segoe UI,Arial,sans-serif" font-size="26" fill="#9cabb9">Локальные GGUF-модели. Сайт и терминал.</text>
+<text x="65" y="286" font-family="Segoe UI,Arial,sans-serif" font-size="18" letter-spacing="3" fill="#b5c8dc">RUST  /  WINDOWS + LINUX  /  CUDA + VULKAN + HIP + CPU</text>
+<path d="M1154 180v-42m35 42V98m35 82v-62m35 62V76m35 104v-33" stroke="#b5c8dc" stroke-width="12" stroke-linecap="round" opacity=".8"/>
+</svg>
