@@ -31,19 +31,27 @@ pub struct App {
     home_lock: std::sync::Mutex<Option<fs::File>>,
     pub monitor: std::sync::Mutex<Option<crate::monitor::Shared>>,
 }
+
 impl App {
     pub fn new(home: PathBuf) -> Result<Self> {
         let data = std::env::var_os("LLAMA_MANAGER_DATA")
             .map(PathBuf::from)
             .unwrap_or_else(|| home.join("llama-manager/data"));
-        fs::create_dir_all(&data)?;
+        fs::create_dir_all(&data)
+            .with_context(|| format!("Не удалось открыть папку данных: {}", data.display()))?;
         use fs2::FileExt;
         let lock_file = fs::OpenOptions::new()
             .create(true)
             .truncate(false)
             .read(true)
             .write(true)
-            .open(data.join("runtime.lock"))?;
+            .open(data.join("runtime.lock"))
+            .with_context(|| {
+                format!(
+                    "Не удалось открыть блокировку: {}",
+                    data.join("runtime.lock").display()
+                )
+            })?;
         let lock = if lock_file.try_lock_exclusive().is_ok() {
             Some(lock_file)
         } else {
@@ -53,7 +61,8 @@ impl App {
             .user_agent("llama-workbench/3.0.0")
             .connect_timeout(Duration::from_secs(15))
             .redirect(reqwest::redirect::Policy::limited(10))
-            .build()?;
+            .build()
+            .context("Не удалось создать сетевой клиент Workbench")?;
         Ok(Self {
             home,
             data,
@@ -88,6 +97,18 @@ impl App {
         }
         Ok(())
     }
+    pub fn file_info(&self, path: &std::path::Path) -> Value {
+        let mut info = crate::gguf::inspect(path);
+        let overrides = config::read(self.data.join("file-roles.json")).unwrap_or(json!({}));
+        let key = path.to_string_lossy();
+        let saved = &overrides[key.as_ref()];
+        if saved["identity"] == info["fileIdentity"] && saved["role"].is_string() {
+            info["role"] = saved["role"].clone();
+            info["roleSource"] = json!("user");
+            info["roleVerified"] = json!(false);
+        }
+        info
+    }
     pub fn settings(&self) -> Result<Value> {
         let saved = config::read(self.data.join("settings.json")).unwrap_or(json!({}));
         let mut cfg = config::merge(
@@ -104,9 +125,9 @@ impl App {
             cfg["routerMax"] = json!(1);
         }
         if text(&cfg, "model").is_empty()
-            && let Some(file) = config::model_files(&cfg["modelDirs"])
+            && let Some(file) = config::model_files(&cfg["modelDirs"], &self.home)
                 .into_iter()
-                .find(|p| config::gguf_role(&p.to_string_lossy()) == "model")
+                .find(|p| self.file_info(p)["role"] == "model")
         {
             cfg["model"] = json!(file)
         }
@@ -140,6 +161,7 @@ impl App {
             "serverMode",
             "routerDir",
             "routerMax",
+            "routerEntries",
         ] {
             if !cfg[k].is_null() {
                 v[k] = cfg[k].clone();
@@ -164,6 +186,7 @@ impl App {
             "serverMode",
             "routerDir",
             "routerMax",
+            "routerEntries",
         ] {
             if input.get(key).is_some() {
                 cfg[key] = input[key].clone();
@@ -322,12 +345,31 @@ impl App {
             "{}/с",
             size(value["speed"].as_f64().unwrap_or(0.0))
         ));
+        value["averageSpeedText"] = json!(
+            value["averageSpeed"]
+                .as_f64()
+                .map(|n| format!("Средняя: {}/с", size(n)))
+                .unwrap_or_default()
+        );
+        value["waitingText"] = json!(if num(&value, "waitingSeconds", 0) >= 3 {
+            format!("Ожидание данных: {} с", num(&value, "waitingSeconds", 0))
+        } else {
+            String::new()
+        });
+        if value["speedWindowSeconds"] == 5 {
+            value["speedText"] = json!(format!("{} · окно 5 с", text(&value, "speedText")));
+        }
         let seconds = value["eta"].as_f64().unwrap_or(0.0) as u64;
-        value["etaText"] = json!(if seconds > 60 {
+        value["etaText"] = json!(if value["eta"].is_null() {
+            "—".to_owned()
+        } else if seconds > 60 {
             format!("{} мин {} с", seconds / 60, seconds % 60)
         } else {
             format!("{seconds} с")
         });
+        if value["stage"] == "verify" {
+            value["speedText"] = json!("Проверка SHA-256");
+        }
         if let Some(j) = self
             .jobs
             .lock()
@@ -428,10 +470,19 @@ impl App {
             "logs" => self.log_tail(),
             "hardware" => install::hardware().await,
             "models" => {
-                let files = config::model_files(&cfg["modelDirs"]);
-                let local:Vec<_>=files.iter().map(|p|json!({"file":p,"name":p.file_name().unwrap_or_default().to_string_lossy(),"role":config::gguf_role(&p.to_string_lossy()),"size":fs::metadata(p).map(|s|s.len()).unwrap_or(0),"maximum":crate::gguf::metadata(p).ok().map(|m|m["maximum"].clone())})).collect();
+                let files = config::model_files(&cfg["modelDirs"], &self.home);
+                let local: Vec<_> = files
+                    .iter()
+                    .map(|p| {
+                        let mut info = self.file_info(p);
+                        info["file"] = json!(p);
+                        info["name"] = json!(p.file_name().unwrap_or_default().to_string_lossy());
+                        info["size"] = json!(fs::metadata(p).map(|s| s.len()).unwrap_or(0));
+                        info
+                    })
+                    .collect();
                 Ok(
-                    json!({"local":local,"catalog":config::read(self.home.join("llama-manager/bonsai-catalog.json")).unwrap_or_else(|_|serde_json::from_str(include_str!("../llama-manager/bonsai-catalog.json")).unwrap())}),
+                    json!({"local":local,"installations":install::inventory(self),"catalog":config::read(self.home.join("llama-manager/bonsai-catalog.json")).unwrap_or_else(|_|serde_json::from_str(include_str!("../llama-manager/bonsai-catalog.json")).unwrap())}),
                 )
             }
             "search-models" => Ok(
@@ -549,7 +600,7 @@ impl App {
                     {
                         bail!("GGUF не найден")
                     }
-                    if config::gguf_role(&file.to_string_lossy()) != "model" {
+                    if !["model", "unknown"].contains(&text(&self.file_info(&file), "role")) {
                         bail!(
                             "Это вспомогательный GGUF: подключите его как проектор или draft, а не как основную модель"
                         )
@@ -570,6 +621,70 @@ impl App {
                 }
                 self.save_settings(&cfg)?;
                 Ok(json!({"ok":true}))
+            }
+            "file-role" => {
+                let file = config::clean(&self.home, text(&body, "file"));
+                if !file.is_file()
+                    || file
+                        .extension()
+                        .is_none_or(|v| !v.eq_ignore_ascii_case("gguf"))
+                {
+                    bail!("GGUF не найден")
+                }
+                let role = text(&body, "role");
+                if ![
+                    "model",
+                    "projector",
+                    "draft",
+                    "lora",
+                    "adapter",
+                    "control",
+                    "vocab",
+                    "mtp",
+                    "embedding",
+                    "reranker",
+                    "unknown",
+                    "auto",
+                ]
+                .contains(&role)
+                {
+                    bail!("Неизвестная роль")
+                }
+                let info = crate::gguf::inspect(&file);
+                let _guard = self.config_lock.lock().await;
+                let path = self.data.join("file-roles.json");
+                let mut roles = config::read(&path).unwrap_or(json!({}));
+                if role == "auto" {
+                    if let Some(map) = roles.as_object_mut() {
+                        map.remove(file.to_string_lossy().as_ref());
+                    }
+                } else {
+                    roles[file.to_string_lossy().as_ref()] =
+                        json!({"role":role,"identity":info["fileIdentity"]});
+                }
+                config::write(path, &roles)?;
+                Ok(json!({"ok":true}))
+            }
+            "preview-config" => {
+                let cfg = self.validate(&body, &self.settings()?)?;
+                let mut plan = config::plan(&cfg)?;
+                let instances = if cfg["serverMode"] == "router" {
+                    if crate::router::presets(&cfg)?.is_some() {
+                        plan.args.extend([
+                            "--models-preset".into(),
+                            self.data
+                                .join("runtime/router-presets.ini")
+                                .to_string_lossy()
+                                .into_owned(),
+                        ]);
+                    }
+                    cfg["routerEntries"].clone()
+                } else {
+                    json!([])
+                };
+                Ok(
+                    json!({"executable":plan.executable,"args":plan.args,"env":plan.env,"instances":instances}),
+                )
             }
             "client-preview" => client_config(&body),
             "client-save" => self.save_client(&body),

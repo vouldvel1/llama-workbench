@@ -702,6 +702,12 @@ pub async fn result(app: Arc<App>, value: Value) -> Result<()> {
                         }
                     );
                 }
+                if !text(p, "averageSpeedText").is_empty() {
+                    println!("{}\r", text(p, "averageSpeedText"));
+                }
+                if !text(p, "waitingText").is_empty() {
+                    println!("{}\r", text(p, "waitingText"));
+                }
                 if let Some(messages) = job["messages"].as_array() {
                     for line in messages.iter().skip(messages.len().saturating_sub(8)) {
                         print!("{}\r\n", line.as_str().unwrap_or(""));
@@ -797,42 +803,127 @@ fn edit_config(app: &App, cfg: &Value) -> Result<Option<Value>> {
         ("kvK", "Тип кэша K"),
         ("kvV", "Тип кэша V"),
     ];
+    let groups: [&[usize]; 3] = [
+        &[0, 1, 2, 3, 4, 7, 8],
+        &[5, 6, 9, 10, 11, 12],
+        &[13, 14, 15],
+    ];
+    let mut section: Option<usize> = None;
     loop {
-        let mut items = fields
-            .iter()
-            .map(|(key, label)| {
-                let value =
-                    if ["gpuLayers", "parallel", "batch", "ub", "fa", "kvK", "kvV"].contains(key) {
-                        &cfg["launch"][*key]
+        let i = if let Some(group) = section {
+            let visible = groups[group]
+                .iter()
+                .copied()
+                .filter(|i| {
+                    cfg["serverMode"] == "router"
+                        || !["routerDir", "routerMax"].contains(&fields[*i].0)
+                })
+                .collect::<Vec<_>>();
+            let items = visible
+                .iter()
+                .map(|i| {
+                    let (key, label) = fields[*i];
+                    let value = if ["gpuLayers", "parallel", "batch", "ub", "fa", "kvK", "kvV"]
+                        .contains(&key)
+                    {
+                        &cfg["launch"][key]
                     } else {
-                        &cfg[*key]
+                        &cfg[key]
                     };
-                format!(
-                    "{label}: {}",
-                    value
-                        .as_str()
-                        .map(str::to_owned)
-                        .unwrap_or_else(|| value.to_string())
-                )
-            })
-            .collect::<Vec<_>>();
-        items.extend(
-            [
-                "Любые аргументы · добавить, отключить, удалить",
-                "Переменные ускорителя",
-                "Все настройки · поля и списки",
+                    format!("{label}: {}", field_value(value))
+                })
+                .collect::<Vec<_>>();
+            let Some(chosen) = menu(
+                [
+                    "Модель и сервер",
+                    "Контекст и скорость",
+                    "Память и Flash Attention",
+                ][group],
+                &items,
+            )?
+            else {
+                section = None;
+                continue;
+            };
+            visible[chosen]
+        } else {
+            let items = [
+                "Модель и сервер",
+                "Контекст и скорость",
+                "Память и Flash Attention",
+                "Произвольные аргументы запуска",
+                "Переменные окружения",
+                "Прочие настройки",
+                "Проверить команду запуска",
                 "Готово",
             ]
-            .map(str::to_owned),
-        );
-        let Some(i) = menu("Параметры профиля", &items)? else {
-            return Ok(None);
+            .map(str::to_owned);
+            let Some(chosen) = menu("Настройки профиля", &items)? else {
+                return Ok(None);
+            };
+            if chosen < 3 {
+                section = Some(chosen);
+                continue;
+            }
+            if chosen == 7 {
+                return Ok(Some(cfg));
+            }
+            if chosen == 6 {
+                let mut plan = config::plan(&cfg)?;
+                if cfg["serverMode"] == "router" && crate::router::presets(&cfg)?.is_some() {
+                    plan.args.extend([
+                        "--models-preset".into(),
+                        app.data
+                            .join("runtime/router-presets.ini")
+                            .to_string_lossy()
+                            .into_owned(),
+                    ]);
+                }
+                let mut parts = vec![plan.executable];
+                parts.extend(plan.args);
+                show_notes("Команда запуска · Esc назад", &parts.join("\n"))?;
+                continue;
+            }
+            fields.len() + chosen - 3
         };
-        if i == fields.len() + 3 {
-            return Ok(Some(cfg));
-        }
         if i < fields.len() {
             let (key, label) = fields[i];
+            if key == "model" || key == "server" {
+                let mut paths = if key == "model" {
+                    config::model_files(&cfg["modelDirs"], &app.home)
+                        .into_iter()
+                        .filter(|p| app.file_info(p)["role"] == "model")
+                        .map(|p| p.to_string_lossy().into_owned())
+                        .collect::<Vec<_>>()
+                } else {
+                    crate::install::inventory(app)
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter(|p| p["target"] == "llama")
+                        .map(|p| text(p, "executable").to_owned())
+                        .collect::<Vec<_>>()
+                };
+                let current = text(&cfg, key).to_owned();
+                if !current.is_empty() && !paths.contains(&current) {
+                    paths.insert(0, current.clone());
+                }
+                let mut choices = paths.clone();
+                choices.push("Указать путь вручную…".into());
+                if let Some(i) = menu(label, &choices)? {
+                    let path = if i < paths.len() {
+                        paths[i].clone()
+                    } else {
+                        ask("Путь к файлу", &current)?
+                    };
+                    if key == "server" {
+                        cfg[key] = json!(path);
+                    } else {
+                        cfg = config::change(&cfg, &json!({"model":path}))?;
+                    }
+                }
+                continue;
+            }
             if key == "serverMode" {
                 if let Some(i) = menu(
                     "Режим сервера",
@@ -1166,6 +1257,190 @@ async fn profiles(app: Arc<App>) -> Result<()> {
         }
     }
 }
+async fn save_model_files(app: Arc<App>, cfg: Value) -> Result<()> {
+    let profiles = app.profiles();
+    let selected = profiles
+        .as_array()
+        .and_then(|a| a.iter().find(|p| p["id"] == cfg["selectedProfileId"]));
+    let body = json!({"id":selected.map(|p|&p["id"]),"name":selected.map(|p|text(p,"name")).unwrap_or("Мои модели"),"expectedUpdatedAt":selected.map(|p|&p["updatedAt"]),"cfg":cfg,"select":true});
+    execute(app, "profile-save", body).await
+}
+async fn attach_file(app: Arc<App>, file: &Value, local: &[Value]) -> Result<()> {
+    let mut cfg = app.settings()?;
+    let role = text(file, "role");
+    let path = text(file, "file");
+    let gpu_layers = config::materialize(&cfg)["launch"]["gpuLayers"].clone();
+    if cfg["serverMode"] == "router" {
+        let models = local
+            .iter()
+            .filter(|m| m["role"] == "model")
+            .collect::<Vec<_>>();
+        if models.is_empty() {
+            bail!("Сначала выберите роль основной модели в списке файлов")
+        }
+        let labels = models
+            .iter()
+            .map(|m| text(m, "name").to_owned())
+            .collect::<Vec<_>>();
+        let Some(i) = menu("Выбери совместимую основную модель", &labels)?
+        else {
+            return Ok(());
+        };
+        if !cfg["routerEntries"].is_array() {
+            cfg["routerEntries"] = json!([]);
+        }
+        let router_dir = text(&cfg, "routerDir").to_owned();
+        let entries = cfg["routerEntries"].as_array_mut().unwrap();
+        let index = if let Some(i) = entries
+            .iter()
+            .position(|e| config::same_file(text(e, "model"), text(models[i], "file")))
+        {
+            i
+        } else {
+            let alias = crate::router::model_id(&router_dir, text(models[i], "file")).context(
+                "Модель должна находиться в папке роутера или её непосредственной подпапке",
+            )?;
+            entries.push(json!({"alias":alias,"model":models[i]["file"]}));
+            entries.len() - 1
+        };
+        let entry = &mut entries[index];
+        let key = match role {
+            "projector" => "mmproj",
+            "draft" => "draft",
+            "lora" => "lora",
+            _ => "control",
+        };
+        if ["draft", "mmproj"].contains(&key)
+            && entry[key].is_string()
+            && entry[key] != path
+            && menu(
+                "Уже выбран файл. Заменить только его?",
+                &["Отмена".into(), "Заменить".into()],
+            )? != Some(1)
+        {
+            return Ok(());
+        }
+        if ["lora", "control"].contains(&key) {
+            let mut paths = crate::router::paths(&entry[key])?;
+            if !paths.iter().any(|p| p == path) {
+                paths.push(path.to_owned());
+            }
+            entry[key] = json!(paths);
+        } else {
+            entry[key] = json!(path);
+        }
+        if role == "draft" {
+            let types = ["draft-dflash", "draft-dspark"];
+            let Some(i) = menu("Тип совместимого draft", &types.map(str::to_owned))?
+            else {
+                return Ok(());
+            };
+            entry["specType"] = json!(types[i]);
+            entry["draftMax"] = json!(5);
+            entry["draftGpuLayers"] = gpu_layers;
+        }
+    } else {
+        let mut args = config::plan(&cfg)?.args;
+        let keys: &[&str] = match role {
+            "projector" => &["--mmproj"],
+            "draft" => &["-md", "--model-draft", "--spec-type"],
+            "lora" => &["--lora"],
+            _ => &["--control-vector"],
+        };
+        if ["projector", "draft"].contains(&role) {
+            if args
+                .iter()
+                .any(|a| keys.contains(&a.split('=').next().unwrap_or("")))
+                && menu(
+                    "Заменить активное дополнение этого типа?",
+                    &["Отмена".into(), "Заменить".into()],
+                )? != Some(1)
+            {
+                return Ok(());
+            }
+            let mut clean = vec![];
+            let mut i = 0;
+            while i < args.len() {
+                if keys.contains(&args[i].split('=').next().unwrap_or("")) {
+                    i += if args[i].contains('=') { 1 } else { 2 };
+                } else {
+                    clean.push(args[i].clone());
+                    i += 1;
+                }
+            }
+            args = clean;
+        }
+        if !args.windows(2).any(|p| p[0] == keys[0] && p[1] == path) {
+            args.extend([keys[0].to_owned(), path.to_owned()]);
+        }
+        if role == "draft" {
+            let types = ["draft-dflash", "draft-dspark"];
+            let Some(i) = menu("Тип совместимого draft", &types.map(str::to_owned))?
+            else {
+                return Ok(());
+            };
+            args.extend(["--spec-type".into(), types[i].into()]);
+        }
+        cfg["launch"]["argsOverride"] = json!(args);
+    }
+    save_model_files(app, cfg).await
+}
+async fn router_files(app: Arc<App>) -> Result<()> {
+    let mut cfg = app.settings()?;
+    loop {
+        let mut refs = vec![];
+        let mut labels = vec![];
+        for (i, e) in cfg["routerEntries"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .enumerate()
+        {
+            for key in ["draft", "mmproj", "lora", "control"] {
+                for path in crate::router::paths(&e[key])? {
+                    labels.push(format!(
+                        "{} · {} · {}",
+                        text(e, "alias"),
+                        key,
+                        Path::new(&path)
+                            .file_name()
+                            .unwrap_or_default()
+                            .to_string_lossy()
+                    ));
+                    refs.push((i, key, path));
+                }
+            }
+        }
+        if labels.is_empty() {
+            title("Дополнительных файлов роутера пока нет");
+            return Ok(());
+        }
+        let Some(i) = menu("Дополнения · выбери файл для удаления", &labels)?
+        else {
+            return Ok(());
+        };
+        let (index, key, path) = &refs[i];
+        if menu(
+            "Убрать только выбранный файл из профиля?",
+            &["Отмена".into(), "Убрать".into()],
+        )? != Some(1)
+        {
+            continue;
+        }
+        let value = &mut cfg["routerEntries"][*index][*key];
+        if value.is_array() {
+            *value = json!(
+                crate::router::paths(value)?
+                    .into_iter()
+                    .filter(|p| p != path)
+                    .collect::<Vec<_>>()
+            );
+        } else {
+            *value = Value::Null;
+        }
+        save_model_files(app.clone(), cfg.clone()).await?;
+    }
+}
 async fn models(app: Arc<App>) -> Result<()> {
     let all = app.get("models", &Default::default()).await?;
     let local = all["local"].as_array().cloned().unwrap_or_default();
@@ -1173,6 +1448,7 @@ async fn models(app: Arc<App>) -> Result<()> {
         "Скачать GGUF с Hugging Face".into(),
         "Готовый каталог Bonsai / Uncensored".into(),
         "Добавить папку моделей".into(),
+        "Дополнительные файлы моделей роутера".into(),
     ];
     items.extend(local.iter().map(|f| {
         format!(
@@ -1180,11 +1456,7 @@ async fn models(app: Arc<App>) -> Result<()> {
             format_args!(
                 "{} · {}",
                 text(f, "name"),
-                match text(f, "role") {
-                    "projector" => "проектор зрения",
-                    "draft" => "вспомогательный draft",
-                    _ => "основная модель",
-                }
+                crate::gguf::role_label(text(f, "role"))
             ),
             bytes(num(f, "size", 0) as f64)
         )
@@ -1196,8 +1468,60 @@ async fn models(app: Arc<App>) -> Result<()> {
         let dir = ask("Папка с GGUF", "")?;
         return execute(app, "add-folder", json!({"directory":dir})).await;
     }
-    if i >= 3 {
-        return execute(app, "select-model", json!({"file":local[i-3]["file"]})).await;
+    if i == 3 {
+        return router_files(app).await;
+    }
+    if i >= 4 {
+        let file = &local[i - 4];
+        let role = text(file, "role");
+        let mut actions = vec!["Изменить назначение файла".into()];
+        if role == "model" {
+            actions.push("Выбрать основную модель".into());
+        }
+        if ["draft", "projector", "lora", "control"].contains(&role) {
+            actions.push("Подключить к модели".into());
+        }
+        let Some(action) = menu(
+            &format!("{} · {}", text(file, "name"), crate::gguf::role_label(role)),
+            &actions,
+        )?
+        else {
+            return Ok(());
+        };
+        if action == 0 {
+            let roles = [
+                "auto",
+                "model",
+                "projector",
+                "draft",
+                "lora",
+                "adapter",
+                "control",
+                "mtp",
+                "vocab",
+                "embedding",
+                "reranker",
+                "unknown",
+            ];
+            let labels = roles
+                .iter()
+                .map(|r| crate::gguf::role_label(r).to_owned())
+                .collect::<Vec<_>>();
+            if let Some(i) = menu("Назначение · совместимость проверяется отдельно", &labels)?
+            {
+                execute(
+                    app,
+                    "file-role",
+                    json!({"file":file["file"],"role":roles[i]}),
+                )
+                .await?;
+            }
+            return Ok(());
+        }
+        if role == "model" {
+            return execute(app, "select-model", json!({"file":file["file"]})).await;
+        }
+        return attach_file(app, file, &local).await;
     }
     let repo = if i == 1 {
         let list = all["catalog"]["models"]

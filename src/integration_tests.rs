@@ -48,12 +48,72 @@ async fn fixture(home: &Sandbox) -> Value {
     cfg
 }
 #[tokio::test]
+async fn launch_preview_uses_server_plan_without_saving_or_starting() {
+    let home = Sandbox::new();
+    let app = Arc::new(App::new(home.0.clone()).unwrap());
+    let model = home.0.join("main.gguf");
+    let draft = home.0.join("DFlash.gguf");
+    std::fs::write(&model, b"fixture").unwrap();
+    std::fs::write(&draft, b"fixture").unwrap();
+    let mut cfg = config::defaults(&home.0);
+    cfg["server"] = json!("not-started.exe");
+    cfg["model"] = json!(model);
+    cfg["serverMode"] = json!("router");
+    cfg["routerDir"] = json!(home.0);
+    cfg["routerEntries"] =
+        json!([{"alias":"main","model":model,"draft":draft,"specType":"draft-dflash"}]);
+    cfg["launch"] = json!({"argsOverride":["-m",model,"--spec-type","none","--custom-option","preserved","--port","8080"]});
+    let preview = app.post("preview-config", cfg).await.unwrap();
+    let args = preview["args"].as_array().unwrap();
+    assert!(args.contains(&json!("--models-preset")));
+    assert!(args.contains(&json!("--custom-option")));
+    assert!(!args.contains(&json!("--spec-type")));
+    assert_eq!(preview["instances"][0]["specType"], "draft-dflash");
+    assert!(app.jobs.lock().await.is_empty());
+    assert!(!app.data.join("settings.json").exists());
+    assert!(!app.data.join("runtime/router-presets.ini").exists());
+}
+#[tokio::test]
+async fn explicit_file_roles_persist_reset_and_expire_when_file_is_replaced() {
+    let home = Sandbox::new();
+    let app = Arc::new(App::new(home.0.clone()).unwrap());
+    let file = home.0.join("DFlash.gguf");
+    std::fs::write(&file, b"GGUF bad metadata").unwrap();
+    assert_eq!(app.file_info(&file)["role"], "draft");
+    assert!(
+        app.post("select-model", json!({"file":file}))
+            .await
+            .is_err()
+    );
+    app.post("file-role", json!({"file":file,"role":"model"}))
+        .await
+        .unwrap();
+    assert_eq!(
+        App::new(home.0.clone()).unwrap().file_info(&file)["roleSource"],
+        "user"
+    );
+    app.post("select-model", json!({"file":file}))
+        .await
+        .unwrap();
+    app.post("file-role", json!({"file":file,"role":"auto"}))
+        .await
+        .unwrap();
+    assert_eq!(app.file_info(&file)["role"], "draft");
+    app.post("file-role", json!({"file":file,"role":"model"}))
+        .await
+        .unwrap();
+    std::fs::write(&file, b"GGUF replacement with a different length").unwrap();
+    assert_eq!(app.file_info(&file)["role"], "draft");
+    assert_eq!(app.file_info(&file)["roleSource"], "filename");
+}
+#[tokio::test]
 async fn router_profile_survives_save_edit_select_and_reload() {
     let home = Sandbox::new();
     let mut cfg = fixture(&home).await;
     cfg["serverMode"] = json!("router");
     cfg["routerDir"] = json!(home.0);
     cfg["routerMax"] = json!(2);
+    cfg["routerEntries"] = json!([{"alias":"vision-code","model":cfg["model"],"draft":cfg["model"],"mmproj":cfg["model"],"lora":["/models/one.gguf","/models/two.gguf"],"control":["/models/vector.gguf"],"specType":"draft-dflash","draftMax":5,"draftGpuLayers":99}]);
     let app = Arc::new(App::new(home.0.clone()).unwrap());
     app.save_settings(&cfg).unwrap();
     let p = app
@@ -77,6 +137,7 @@ async fn router_profile_survives_save_edit_select_and_reload() {
         std::fs::canonicalize(cfg["routerDir"].as_str().unwrap()).unwrap()
     );
     assert_eq!(reloaded["routerMax"], 4);
+    assert_eq!(reloaded["routerEntries"], cfg["routerEntries"]);
     assert_eq!(app.profiles().as_array().unwrap().len(), 1);
 }
 #[tokio::test]

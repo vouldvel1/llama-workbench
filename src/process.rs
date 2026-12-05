@@ -221,7 +221,7 @@ pub async fn idle_guard(app: &App, interrupt: bool) -> Result<()> {
     Ok(())
 }
 pub async fn start(app: &App, cfg: &Value, cancel: &CancellationToken) -> Result<Value> {
-    let p = config::plan(cfg)?;
+    let mut p = config::plan(cfg)?;
     if !Path::new(&p.executable).is_file() {
         bail!("Не найден llama-server: {}", p.executable)
     }
@@ -232,6 +232,27 @@ pub async fn start(app: &App, cfg: &Value, cancel: &CancellationToken) -> Result
                 "Эта сборка llama-server не поддерживает роутер --models-dir. Соберите актуальную llama.cpp."
             )
         }
+    }
+    if cfg["serverMode"] == "router"
+        && let Some(ini) = crate::router::presets(cfg)?
+    {
+        let help = output(&p.executable, &["--help"]).await?;
+        for entry in cfg["routerEntries"].as_array().into_iter().flatten() {
+            let kind = config::text(entry, "specType");
+            if !config::text(entry, "draft").is_empty() && !help.contains(kind) {
+                bail!(
+                    "Выбранная сборка не объявляет поддержку {kind}. Нужна совместимая сборка PrismML."
+                )
+            }
+        }
+        if p.args.iter().any(|a| a.starts_with("--models-preset")) {
+            bail!("Удалите ручной --models-preset, чтобы использовать настройки моделей Workbench")
+        }
+        let path = app.data.join("runtime/router-presets.ini");
+        fs::create_dir_all(path.parent().unwrap())?;
+        fs::write(&path, ini)?;
+        p.args
+            .extend(["--models-preset".into(), path.to_string_lossy().to_string()]);
     }
     if cfg["serverMode"] != "router"
         && !cfg["launch"]["argsOverride"].is_array()

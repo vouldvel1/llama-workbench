@@ -20,6 +20,27 @@ use tokio::{
 };
 use tokio_util::sync::CancellationToken;
 const CHUNK: u64 = 16 * 1024 * 1024;
+struct TransferSpeed {
+    samples: std::collections::VecDeque<(Duration, u64)>,
+}
+impl TransferSpeed {
+    fn new(resumed: u64) -> Self {
+        Self {
+            samples: [(Duration::ZERO, resumed)].into(),
+        }
+    }
+    fn sample(&mut self, elapsed: Duration, bytes: u64) -> f64 {
+        let cutoff = elapsed.saturating_sub(Duration::from_secs(5));
+        while self.samples.len() > 1 && self.samples[1].0 <= cutoff {
+            self.samples.pop_front();
+        }
+        let (start, baseline) = self.samples[0];
+        let speed = bytes.saturating_sub(baseline) as f64
+            / elapsed.saturating_sub(start).as_secs_f64().max(0.001);
+        self.samples.push_back((elapsed, bytes));
+        speed
+    }
+}
 pub fn repo_valid(repo: &str) -> bool {
     let v = repo.split('/').collect::<Vec<_>>();
     v.len() == 2
@@ -80,7 +101,7 @@ pub async fn hf_files(app: &App, repo: &str) -> Result<Value> {
     if revision.is_empty() {
         bail!("Не удалось закрепить ревизию модели")
     }
-    let files=info["siblings"].as_array().context("Нет файлов репозитория")?.iter().filter(|v|text(v,"rfilename").to_lowercase().ends_with(".gguf")).map(|v|json!({"name":v["rfilename"],"role":config::gguf_role(text(v,"rfilename")),"size":v["lfs"]["size"].as_u64().or(v["size"].as_u64()),"sha256":v["lfs"]["sha256"],"revision":revision})).collect::<Vec<_>>();
+    let files=info["siblings"].as_array().context("Нет файлов репозитория")?.iter().filter(|v|text(v,"rfilename").to_lowercase().ends_with(".gguf")).map(|v|json!({"name":v["rfilename"],"role":config::gguf_role(text(v,"rfilename")),"roleSource":"filename","roleVerified":false,"size":v["lfs"]["size"].as_u64().or(v["size"].as_u64()),"sha256":v["lfs"]["sha256"],"revision":revision})).collect::<Vec<_>>();
     Ok(json!(files))
 }
 pub fn hf_url(repo: &str, file: &str, revision: &str) -> Result<String> {
@@ -398,19 +419,33 @@ async fn stream_model(
             let file=options.open(&partial).await?;
             let mut out=tokio::io::BufWriter::with_capacity(1024*1024,file);
             let mut count=offset;
-            let mut last_count=count;
-            let mut measured=Instant::now();
+            let began=Instant::now();
+            let mut rates=TransferSpeed::new(offset);
+            let mut last_data=Instant::now();
+            let mut tick=tokio::time::interval(Duration::from_millis(500));
+            tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            tick.tick().await;
+            app.log(id,format!("Прямая загрузка: {} · {:?} · без ограничения скорости",response.url().host_str().unwrap_or("источник"),response.version())).await;
             let result=async {
                 loop {
-                    let chunk=tokio::select!{_ = cancel.cancelled()=>bail!("Скачивание отменено; докачка сохранена"),r=tokio::time::timeout(Duration::from_secs(30),response.chunk())=>r.context("Нет данных 30 секунд; докачка")??};
+                    let pending=tokio::time::timeout(Duration::from_secs(30),response.chunk());
+                    tokio::pin!(pending);
+                    let chunk=loop {
+                        tokio::select! {
+                            _ = cancel.cancelled()=>bail!("Скачивание отменено; докачка сохранена"),
+                            r=&mut pending=>break r.context("Нет данных 30 секунд; докачка")??,
+                            _=tick.tick()=>{
+                                let elapsed=began.elapsed();
+                                let speed=rates.sample(elapsed,count);
+                                let average=count.saturating_sub(offset) as f64/elapsed.as_secs_f64().max(0.001);
+                                app.progress(id,json!({"file":dest.file_name().unwrap_or_default().to_string_lossy(),"received":count,"total":total,"percent":if total>0 {count as f64*100.0/total as f64}else{0.0},"speed":speed,"averageSpeed":average,"speedWindowSeconds":5,"waitingSeconds":last_data.elapsed().as_secs(),"eta":if speed>0.0 {Some(total.saturating_sub(count) as f64/speed)}else{None},"engine":"stream"})).await;
+                            }
+                        }
+                    };
                     let Some(chunk)=chunk else {break};
                     out.write_all(&chunk).await?;count+=chunk.len() as u64;
+                    last_data=Instant::now();
                     if total>0 && count>total {bail!("Источник вернул лишние байты")}
-                    if measured.elapsed()>=Duration::from_millis(500) {
-                        let speed=(count-last_count) as f64/measured.elapsed().as_secs_f64();
-                        app.progress(id,json!({"file":dest.file_name().unwrap_or_default().to_string_lossy(),"received":count,"total":total,"percent":if total>0 {count as f64*100.0/total as f64}else{0.0},"speed":speed,"eta":if speed>0.0 {Some(total.saturating_sub(count) as f64/speed)}else{None},"engine":"stream"})).await;
-                        last_count=count;measured=Instant::now();
-                    }
                 }
                 if total>0 && count!=total {bail!("Передача оборвалась до конца файла")}
                 Ok::<(),anyhow::Error>(())
@@ -420,6 +455,8 @@ async fn stream_model(
         }.await;
         match run {
             Ok(()) => {
+                let received = fs::metadata(&partial)?.len();
+                app.progress(id,json!({"file":dest.file_name().unwrap_or_default().to_string_lossy(),"received":received,"total":received,"percent":100,"eta":0,"engine":"stream","stage":"verify"})).await;
                 verify(&partial, size, digest).await?;
                 tokio::fs::rename(&partial, dest).await?;
                 let _ = fs::remove_file(&meta);
@@ -544,6 +581,65 @@ pub async fn catalog(app: &App) -> Result<Value> {
 #[cfg(test)]
 mod layout_tests {
     use super::*;
+    #[test]
+    fn speed_excludes_resumed_bytes_and_decays_during_stalls() {
+        let mut rate = TransferSpeed::new(1_000_000);
+        assert_eq!(rate.sample(Duration::from_secs(1), 1_000_100), 100.0);
+        assert_eq!(rate.sample(Duration::from_secs(2), 1_000_200), 100.0);
+        assert_eq!(rate.sample(Duration::from_secs(7), 1_000_200), 0.0);
+        assert!((rate.sample(Duration::from_secs(8), 1_000_800) - 100.0).abs() < 0.001);
+    }
+    #[tokio::test]
+    async fn stream_progress_updates_while_waiting_for_more_data() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/file", listener.local_addr().unwrap());
+        let release = Arc::new(tokio::sync::Notify::new());
+        let gate = release.clone();
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut request = vec![];
+            while !request.ends_with(b"\r\n\r\n") {
+                let mut byte = [0];
+                socket.read_exact(&mut byte).await.unwrap();
+                request.push(byte[0]);
+                assert!(request.len() < 16384);
+            }
+            socket
+                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\na")
+                .await
+                .unwrap();
+            gate.notified().await;
+            socket.write_all(b"b").await.unwrap();
+        });
+        let home = std::env::temp_dir().join(format!("stream-heartbeat-{}", uuid::Uuid::new_v4()));
+        let app = Arc::new(App::new(home.clone()).unwrap());
+        app.jobs
+            .lock()
+            .await
+            .push(json!({"id":1,"status":"running","messages":[]}));
+        let target = home.join("model.gguf");
+        let worker = app.clone();
+        let transfer = tokio::spawn(async move {
+            stream_model(&worker, &url, &target, 2, "", 1, &CancellationToken::new()).await
+        });
+        let progress = tokio::time::timeout(Duration::from_secs(3), async {
+            loop {
+                let p = app.jobs.lock().await[0]["progress"].clone();
+                if p["received"] == 1 {
+                    break p;
+                }
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await;
+        release.notify_one();
+        transfer.await.unwrap().unwrap();
+        server.await.unwrap();
+        assert_eq!(progress.unwrap()["total"], 2);
+        assert_eq!(app.jobs.lock().await[0]["progress"]["stage"], "verify");
+        drop(app);
+        fs::remove_dir_all(home).unwrap();
+    }
     #[tokio::test]
     async fn direct_stream_resumes_existing_file_and_verifies_hash() {
         use axum::{

@@ -36,8 +36,10 @@ pub fn resolve_home(explicit: Option<PathBuf>) -> Result<PathBuf> {
             parent.to_path_buf()
         }
     };
-    fs::create_dir_all(&path)?;
-    let path = fs::canonicalize(path)?;
+    fs::create_dir_all(&path)
+        .with_context(|| format!("Не удалось открыть папку Workbench: {}", path.display()))?;
+    let path = fs::canonicalize(&path)
+        .with_context(|| format!("Не удалось определить путь Workbench: {}", path.display()))?;
     #[cfg(windows)]
     {
         let s = path.to_string_lossy();
@@ -113,11 +115,22 @@ pub fn clean(home: &Path, s: &str) -> PathBuf {
         }
     }
 }
+pub fn same_file(a: &str, b: &str) -> bool {
+    if let (Ok(a), Ok(b)) = (fs::canonicalize(a), fs::canonicalize(b)) {
+        return a == b;
+    }
+    if cfg!(windows) {
+        a.replace('\\', "/")
+            .eq_ignore_ascii_case(&b.replace('\\', "/"))
+    } else {
+        a == b
+    }
+}
 pub fn defaults(home: &Path) -> Value {
     json!({"server":"","model":"","modelDirs":[home.join("models")],"downloadDir":home.join("models"),"context":4096,"threads":std::thread::available_parallelism().map(|x|x.get()).unwrap_or(1),"port":8080,"profile":"universal","backend":"auto","source":"prism","installDir":home.join("installed"),"monitorPort":8090,"downloadConnections":8,"serverMode":"single","routerDir":home.join("models"),"routerMax":1})
 }
 pub fn presets() -> Value {
-    json!({"universal":{"name":"Универсальный","kv":"f16","fa":"auto","batch":512,"ub":128,"env":{}},"compatible":{"name":"Совместимый · FP16 KV","kv":"f16","fa":"auto","batch":512,"ub":128,"env":{}},"cpu":{"name":"CPU","kv":"f16","fa":"off","batch":512,"ub":128,"env":{}},"generation":{"name":"Быстрая генерация · RX 5700 XT","kv":"q4_0","fa":"on","batch":2048,"ub":128,"env":{"GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM":"1","GGML_VK_ENABLE_MEMORY_PRIORITY":"1","GGML_VK_SUBALLOCATION_BLOCK_SIZE":"4194304"}},"prefill":{"name":"Быстрый prefill · RX 5700 XT","kv":"q4_0","fa":"on","batch":2048,"ub":128,"env":{"GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM":"1","GGML_VK_ENABLE_MEMORY_PRIORITY":"1"}}})
+    json!({"universal":{"name":"Универсальный","kv":"f16","fa":"auto","batch":512,"ub":128,"env":{}},"compatible":{"name":"Совместимый · FP16 KV","kv":"f16","fa":"auto","batch":512,"ub":128,"env":{}},"cpu":{"name":"CPU","kv":"f16","fa":"off","batch":512,"ub":128,"env":{}},"generation":{"name":"Быстрая генерация · RX 5700 XT","kv":"q4_0","fa":"on","batch":2048,"ub":128,"env":{"GGML_VK_ENABLE_MEMORY_PRIORITY":"1"}},"prefill":{"name":"Быстрый prefill · RX 5700 XT","kv":"q4_0","fa":"on","batch":2048,"ub":128,"env":{"GGML_VK_ENABLE_MEMORY_PRIORITY":"1"}}})
 }
 pub const FLAGS: &[(&str, &[&str])] = &[
     ("model", &["-m", "--model"]),
@@ -202,6 +215,7 @@ pub fn synchronize(cfg: &Value) -> Result<Value> {
             }
         }
     }
+    crate::router::normalize_entries(&mut c);
     Ok(c)
 }
 #[derive(Clone, Debug)]
@@ -212,8 +226,20 @@ pub struct Plan {
     pub port: u16,
     pub host: String,
 }
+pub fn migrate_legacy_gpu_environment(cfg: &mut Value) {
+    let env = &cfg["launch"]["env"];
+    let priority = json!({"GGML_VK_ENABLE_MEMORY_PRIORITY":"1"});
+    let legacy_prefill =
+        json!({"GGML_VK_ENABLE_MEMORY_PRIORITY":"1","GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM":"1"});
+    let legacy_generation = json!({"GGML_VK_ENABLE_MEMORY_PRIORITY":"1","GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM":"1","GGML_VK_SUBALLOCATION_BLOCK_SIZE":"4194304"});
+    if env == &legacy_prefill || env == &legacy_generation {
+        cfg["launch"]["env"] = priority;
+    }
+}
 pub fn materialize(cfg: &Value) -> Value {
     let mut c = cfg.clone();
+    migrate_legacy_gpu_environment(&mut c);
+    crate::router::normalize_entries(&mut c);
     if text(&c, "serverMode").is_empty() {
         c["serverMode"] = json!("single");
     }
@@ -233,11 +259,12 @@ pub fn materialize(cfg: &Value) -> Value {
     } else {
         &preset["universal"]
     };
+    let explicit_env = c["launch"]["env"].clone();
     let launch = merge(p, &c["launch"]);
     c["launch"] = launch;
     // An explicitly empty environment disables template overrides too.
-    c["launch"]["env"] = if cfg["launch"]["env"].is_object() {
-        cfg["launch"]["env"].clone()
+    c["launch"]["env"] = if explicit_env.is_object() {
+        explicit_env
     } else {
         p["env"].clone()
     };
@@ -378,6 +405,26 @@ pub fn plan(cfg: &Value) -> Result<Plan> {
         let mut i = 0;
         while i < args.len() {
             let flag = args[i].split('=').next().unwrap_or("");
+            if c["routerEntries"].as_array().is_some_and(|v| !v.is_empty())
+                && [
+                    "-md",
+                    "--model-draft",
+                    "--mmproj",
+                    "--lora",
+                    "--lora-scaled",
+                    "--control-vector",
+                    "--control-vector-scaled",
+                    "--spec-type",
+                    "--spec-draft-n-max",
+                    "-ngld",
+                    "--gpu-layers-draft",
+                    "--n-gpu-layers-draft",
+                ]
+                .contains(&flag)
+            {
+                i += if args[i].contains('=') { 1 } else { 2 };
+                continue;
+            }
             if [
                 "-m",
                 "--model",
@@ -521,14 +568,31 @@ pub fn gguf_role(name: &str) -> &'static str {
         .to_ascii_lowercase();
     if name.starts_with("mmproj") || name.contains("-mmproj-") || name.contains("_mmproj") {
         "projector"
-    } else if name.contains("dflash") {
+    } else if name.starts_with("mtp-") {
+        "mtp"
+    } else if name.contains("dflash") || name.contains("dspark") {
         "draft"
+    } else if name.starts_with("lora-") || name.ends_with("-lora.gguf") {
+        "lora"
+    } else if name.starts_with("control-vector") {
+        "control"
+    } else if name.starts_with("vocab-") {
+        "vocab"
     } else {
         "model"
     }
 }
-pub fn model_files(dirs: &Value) -> Vec<PathBuf> {
+pub fn model_files(dirs: &Value, home: &Path) -> Vec<PathBuf> {
     let mut files = std::collections::BTreeSet::new();
+    let excluded = [
+        "work",
+        ".backups",
+        ".updates",
+        "target",
+        ".git",
+        "installed",
+    ]
+    .map(|p| home.join(p));
     let shard = regex::Regex::new(r"-(\d{5})-of-\d{5}\.gguf$").unwrap();
     if let Some(dirs) = dirs.as_array() {
         for dir in dirs {
@@ -537,6 +601,7 @@ pub fn model_files(dirs: &Value) -> Vec<PathBuf> {
                     .max_depth(5)
                     .follow_links(false)
                     .into_iter()
+                    .filter_entry(|e| e.depth() == 0 || !excluded.iter().any(|p| e.path() == p))
                     .flatten()
                 {
                     let name = e.file_name().to_string_lossy();
@@ -556,6 +621,35 @@ pub fn model_files(dirs: &Value) -> Vec<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn model_scan_skips_workbench_service_folders_but_keeps_explicit_roots() {
+        let home = std::env::temp_dir().join(format!("model-scan-{}", uuid::Uuid::new_v4()));
+        let real = home.join("family/main.gguf");
+        let fake = home.join("work/old-tests/model.gguf");
+        for path in [&real, &fake] {
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, b"fixture").unwrap();
+        }
+        assert_eq!(model_files(&json!([home]), &home), vec![real]);
+        assert_eq!(model_files(&json!([home.join("work")]), &home), vec![fake]);
+        fs::remove_dir_all(home).unwrap();
+    }
+    #[test]
+    fn router_instance_draft_is_not_overridden_by_global_none() {
+        let dir = std::env::temp_dir();
+        let mut cfg = defaults(&dir);
+        cfg["server"] = json!("llama-server");
+        cfg["serverMode"] = json!("router");
+        cfg["routerDir"] = json!(dir);
+        cfg["routerEntries"] = json!([{"alias":"code"}]);
+        cfg["launch"] =
+            json!({"argsOverride":["--spec-type","none","-md","wrong.gguf","--port","8080"]});
+        let p = plan(&cfg).unwrap();
+        assert!(!p.args.contains(&"--spec-type".into()));
+        assert!(!p.args.contains(&"wrong.gguf".into()));
+        assert!(!p.args.contains(&"wrong-projector.gguf".into()));
+        assert!(p.args.contains(&"--port".into()));
+    }
     #[test]
     fn router_removes_single_model_flags_and_preserves_resources() {
         let dir = std::env::temp_dir().join(format!("router-test-{}", uuid::Uuid::new_v4()));
@@ -599,6 +693,43 @@ mod tests {
                 .env
                 .is_empty()
         );
+    }
+    #[test]
+    fn gpu_profiles_do_not_overcommit_memory_with_a_draft_model() {
+        let p = presets();
+        for profile in ["generation", "prefill"] {
+            assert_eq!(
+                p[profile]["env"],
+                json!({"GGML_VK_ENABLE_MEMORY_PRIORITY": "1"}),
+                "профиль {profile} не должен переполнять VRAM при draft-модели"
+            );
+        }
+    }
+    #[test]
+    fn legacy_gpu_environment_is_migrated_without_changing_model_constraints() {
+        let cfg = json!({"server":"llama-server","model":"main.gguf","profile":"universal","context":16384,"threads":6,"port":8080,"launch":{"gpuLayers":99,"kvK":"q4_0","kvV":"q4_0","extraArgs":["--spec-type","draft-dflash"],"env":{"GGML_VK_ENABLE_MEMORY_PRIORITY":"1","GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM":"1","GGML_VK_SUBALLOCATION_BLOCK_SIZE":"4194304"}}});
+        let next = materialize(&cfg);
+        assert_eq!(
+            next["launch"]["env"],
+            json!({"GGML_VK_ENABLE_MEMORY_PRIORITY":"1"})
+        );
+        for key in ["context", "model", "threads"] {
+            assert_eq!(next[key], cfg[key]);
+        }
+        for key in ["gpuLayers", "kvK", "kvV", "extraArgs"] {
+            assert_eq!(next["launch"][key], cfg["launch"][key]);
+        }
+        let plan = plan(&cfg).unwrap();
+        assert!(!plan.env.contains_key("GGML_VK_SUBALLOCATION_BLOCK_SIZE"));
+        assert!(!plan.env.contains_key("GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM"));
+        let mut custom = cfg.clone();
+        custom["launch"]["env"]["GGML_VK_SUBALLOCATION_BLOCK_SIZE"] = json!("8388608");
+        assert_eq!(
+            materialize(&custom)["launch"]["env"],
+            custom["launch"]["env"]
+        );
+        custom["launch"]["env"] = json!({});
+        assert_eq!(materialize(&custom)["launch"]["env"], json!({}));
     }
     #[test]
     fn exact_args_remain_authoritative() {

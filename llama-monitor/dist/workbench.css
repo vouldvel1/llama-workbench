@@ -363,3 +363,9 @@ select[multiple] option {padding: 7px 10px;}
 @media(max-width:780px) {
   #wb-bench-form>.config-grid {grid-template-columns: 1fr;}
 }
+
+.local-model-card{flex-wrap:wrap}.local-model-card>div{flex:1 1 300px}.local-model-card>select{flex:0 1 240px;min-width:0;max-width:100%}
+
+#wb-router-bindings{grid-column:1 / -1;min-width:0}#wb-router-bindings>.panel{margin:0;padding:20px}.router-file-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--line)}.router-file-row:last-child{border-bottom:0}.router-file-row p{margin:0;overflow-wrap:anywhere;min-width:0}.router-file-row button{flex:0 0 auto}.companion-form{display:grid;gap:14px;min-width:0}.companion-form select{width:100%}.companion-form h2,.companion-form p{margin:0}dialog:has(.companion-form){width:min(580px,calc(100vw - 32px))}
+
+.config-summary{margin:0 0 18px;padding:12px 16px;border:1px solid var(--line);border-radius:8px;color:var(--text);background:var(--surface);font-size:13px}.config-grid>div.wide{grid-column:1/-1}.config-grid>div.wide small{display:block;color:var(--muted);margin-top:8px}

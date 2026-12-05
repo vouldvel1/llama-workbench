@@ -10,6 +10,7 @@ mod integration_tests;
 mod monitor;
 mod process;
 mod release_notes;
+mod router;
 mod terminal;
 mod tune;
 mod updater;
