@@ -263,7 +263,11 @@ pub async fn fetch(
                 .unwrap_or(8)
         };
         let cfg = app.settings()?;
-        let download_timeout = if ranges { timeout_secs(&cfg, "downloadChunk", 180) } else { timeout_secs(&cfg, "downloadChunk", 86400) };
+        let download_timeout = if ranges {
+            timeout_secs(&cfg, "downloadChunk", 180)
+        } else {
+            timeout_secs(&cfg, "downloadChunk", 86400)
+        };
         let chunk_read_timeout = timeout_secs(&cfg, "downloadChunk", 30);
         while tasks.len() < limit && !queue.is_empty() {
             let (i, wanted) = queue.pop_front().unwrap();
@@ -401,7 +405,7 @@ async fn stream_model(
     let http_timeout = timeout_secs(&cfg, "httpRequest", 86400);
     let connect_timeout = timeout_secs(&cfg, "httpRequest", 30);
     let chunk_read_timeout = timeout_secs(&cfg, "downloadChunk", 30);
-    
+
     if dest.exists() {
         return verify(dest, size, digest).await;
     }
@@ -577,27 +581,31 @@ fn validate_model_path(root: &Path, path: &Path) -> Result<()> {
     } else {
         root.to_path_buf()
     };
-    
+
     // For the path, we need to check if it would be within root when created
     let path_canonical = if path.exists() {
         fs::canonicalize(path).context("Failed to canonicalize model path")?
     } else if let Some(parent) = path.parent()
         && parent.exists()
     {
-        let parent_canon = fs::canonicalize(parent).context("Failed to canonicalize model path parent")?;
+        let parent_canon =
+            fs::canonicalize(parent).context("Failed to canonicalize model path parent")?;
         parent_canon.join(path.file_name().unwrap_or_default())
     } else {
         // If neither path nor parent exists, do a component-wise check
         // Use the path as-is since we can't canonicalize
         path.to_path_buf()
     };
-    
+
     // Compare paths - if root was canonicalized, compare canonical paths
     // Otherwise compare as strings (for non-existent roots like in tests)
     let path_str = path_canonical.to_string_lossy();
     let root_str = root_canonical.to_string_lossy();
     if !path_str.starts_with(&*root_str) {
-        bail!("Путь модели выходит за пределы папки загрузок: {}", path.display());
+        bail!(
+            "Путь модели выходит за пределы папки загрузок: {}",
+            path.display()
+        );
     }
     Ok(())
 }

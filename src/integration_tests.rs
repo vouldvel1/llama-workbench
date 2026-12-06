@@ -278,14 +278,33 @@ async fn autotune_uses_server_requests_restores_constraints_and_starts_winner() 
     let cfg = fixture(&home).await;
     let app = Arc::new(App::new(home.0.clone()).unwrap());
     app.save_settings(&cfg).unwrap();
-    let result = tune::run(
-        &app,
-        &json!({"memorySearch":false,"goal":"balanced","qualityPolicy":"preserve"}),
-        1,
-        &CancellationToken::new(),
-    )
+    let job = app
+        .post(
+            "autotune",
+            json!({"memorySearch":false,"goal":"balanced","qualityPolicy":"preserve"}),
+        )
+        .await
+        .unwrap();
+    let completed = tokio::time::timeout(std::time::Duration::from_secs(45), async {
+        loop {
+            let item = app
+                .jobs
+                .lock()
+                .await
+                .iter()
+                .find(|j| j["id"] == job["job"])
+                .cloned()
+                .unwrap();
+            if item["status"] != "running" {
+                break item;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+        }
+    })
     .await
-    .unwrap();
+    .expect("autotune job must finish without holding config_lock while saving");
+    assert_eq!(completed["status"], "done", "{completed}");
+    let result = completed["result"].clone();
     let selected = app.settings().unwrap();
     assert_eq!(selected["context"], 32768);
     assert_eq!(selected["launch"]["gpuLayers"], 27);

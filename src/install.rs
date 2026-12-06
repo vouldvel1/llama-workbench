@@ -613,26 +613,30 @@ fn validate_extract_path(dest: &Path, path: &Path) -> Result<()> {
     } else {
         dest.to_path_buf()
     };
-    
+
     // For the path, we need to check if it would be within dest when created
     let path_canonical = if path.exists() {
         fs::canonicalize(path).context("Failed to canonicalize extracted path")?
     } else if let Some(parent) = path.parent()
         && parent.exists()
     {
-        let parent_canon = fs::canonicalize(parent).context("Failed to canonicalize extracted path parent")?;
+        let parent_canon =
+            fs::canonicalize(parent).context("Failed to canonicalize extracted path parent")?;
         parent_canon.join(path.file_name().unwrap_or_default())
     } else {
         // If neither path nor parent exists, do a component-wise check
         path.to_path_buf()
     };
-    
+
     // Compare paths - if dest was canonicalized, compare canonical paths
     // Otherwise compare as strings (for non-existent dest)
     let path_str = path_canonical.to_string_lossy();
     let dest_str = dest_canonical.to_string_lossy();
     if !path_str.starts_with(&*dest_str) {
-        bail!("Путь из архива выходит за пределы папки назначения: {}", path.display());
+        bail!(
+            "Путь из архива выходит за пределы папки назначения: {}",
+            path.display()
+        );
     }
     Ok(())
 }

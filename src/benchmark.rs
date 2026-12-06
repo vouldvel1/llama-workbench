@@ -5,7 +5,10 @@ use crate::{
 };
 use anyhow::{Context, Result, bail};
 use serde_json::{Value, json};
-use std::{sync::Arc, time::{Duration, Instant}};
+use std::{
+    sync::Arc,
+    time::{Duration, Instant},
+};
 use tokio_util::sync::CancellationToken;
 
 pub fn history(app: &App) -> Value {
@@ -228,15 +231,26 @@ pub async fn run(
             let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
             let port = listener.local_addr()?.port();
             drop(listener);
-            
+
             let tested = config::change(base_cfg, &json!({"port": port, "host": "127.0.0.1"}))?;
-            
+
             match process::start(app, &tested, cancel).await {
                 Ok(state) => return Ok(state),
                 Err(e) => {
                     let err_str = e.to_string();
-                    if err_str.contains("Порт") && err_str.contains("занят") && attempt < max_retries - 1 {
-                        app.log(0, format!("Порт {port} занят, повторная попытка ({}/{})", attempt + 1, max_retries)).await;
+                    if err_str.contains("Порт")
+                        && err_str.contains("занят")
+                        && attempt < max_retries - 1
+                    {
+                        app.log(
+                            0,
+                            format!(
+                                "Порт {port} занят, повторная попытка ({}/{})",
+                                attempt + 1,
+                                max_retries
+                            ),
+                        )
+                        .await;
                         tokio::time::sleep(Duration::from_millis(50)).await;
                         continue;
                     }
@@ -244,19 +258,22 @@ pub async fn run(
                 }
             }
         }
-        bail!("Не удалось найти свободный порт после {} попыток", max_retries)
+        bail!(
+            "Не удалось найти свободный порт после {} попыток",
+            max_retries
+        )
     }
 
     let outcome=async {
         if original.is_some(){process::stop(app).await?;}
         for (name,cfg) in &configs { for length in &lengths {
             if cancel.is_cancelled(){bail!("Бенчмарк отменён")}
-            let tested = config::change(cfg, &json!({"port": 0, "host": "127.0.0.1"}))?;
             app.log(id,format!("{name} · вход {length} · загрузка…")).await;
             let mut row=json!({"profile":name,"prompt":length,"output":output,"cfg":cfg,"ok":false});
             let test=async {
                 let begin=Instant::now();
-                let _state = start_server_with_port_retry(app, cfg, cancel, 5).await?;
+                let state = start_server_with_port_retry(app, cfg, cancel, 5).await?;
+                let tested = config::change(cfg, &json!({"port": state["port"], "host": "127.0.0.1"}))?;
                 row["loadSeconds"]=json!(begin.elapsed().as_secs_f64());
                 let content="The quick brown fox jumps over the lazy dog. ".repeat((*length as usize/8)+100);
                 let tokens=request(app,&tested,"/tokenize",&json!({"content":content,"add_special":true}),cancel).await?;

@@ -253,14 +253,17 @@ async fn start_server_with_port_retry(
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
         let port = listener.local_addr()?.port();
         drop(listener);
-        
+
         let tested = config::change(base_cfg, &json!({"port": port, "host": "127.0.0.1"}))?;
-        
+
         match process::start(app, &tested, cancel).await {
             Ok(state) => return Ok(state),
             Err(e) => {
                 let err_str = e.to_string();
-                if err_str.contains("Порт") && err_str.contains("занят") && attempt < max_retries - 1 {
+                if err_str.contains("Порт")
+                    && err_str.contains("занят")
+                    && attempt < max_retries - 1
+                {
                     tokio::time::sleep(Duration::from_millis(50)).await;
                     continue;
                 }
@@ -268,7 +271,10 @@ async fn start_server_with_port_retry(
             }
         }
     }
-    bail!("Не удалось найти свободный порт после {} попыток", max_retries)
+    bail!(
+        "Не удалось найти свободный порт после {} попыток",
+        max_retries
+    )
 }
 
 pub async fn run(
@@ -309,7 +315,7 @@ pub async fn run(
     config::write(dir.join("before.json"), &cfg)?;
     let mut trials = vec![];
     let outcome=async{if active.is_some(){process::stop(app).await?;}for (index,c)in variants.iter().enumerate(){if cancel.is_cancelled(){bail!("Автоподбор отменён")}app.log(id,format!("{}: загрузка модели…",c.name)).await;let state = start_server_with_port_retry(app, &c.cfg, cancel, 5).await?;let tested=config::change(&c.cfg,&json!({"port":state["port"],"host":"127.0.0.1"}))?;let mut trial=json!({"name":c.name,"cfg":c.cfg,"changes":c.changes,"requiresReview":c.review,"custom":c.custom,"recheck":index==variants.len()-1,"modelBytes":std::fs::metadata(text(&c.cfg,"model")).map(|m|m.len()).unwrap_or(0),"ok":false});let r=async{let content="The quick brown fox jumps over the lazy dog. ".repeat(if body["extended"]==true{240}else{80});let tokenized=request(app,&tested,"/tokenize",&json!({"content":content,"add_special":true}),cancel).await?;let maximum=if body["extended"]==true{2048}else{512};let budget=maximum.min(num(&cfg,"context",4096).max(128).saturating_sub(128).max(32) as usize);let tokens=tokenized["tokens"].as_array().context("Нет токенов")?.iter().take(budget).cloned().collect::<Vec<_>>();if tokens.len()<32{bail!("Недостаточно токенов")}let mut samples=vec![];for i in 0..2{let _=request(app,&tested,"/slots/0?action=erase",&json!({}),cancel).await;let r=request(app,&tested,"/completion",&json!({"prompt":tokens,"id_slot":0,"n_predict":64,"ignore_eos":true,"cache_prompt":false,"temperature":0,"seed":1234,"stream":false}),cancel).await?;config::write(dir.join(format!("sample-{index}-{i}.json")),&r)?;let t=validate_timing(&r,tokens.len())?;app.log(id,format!("{}: prefill {:.1}; генерация {:.1} ток/с",if i==0{"Холодный"}else{"Прогретый"},t["prompt_per_second"].as_f64().unwrap(),t["predicted_per_second"].as_f64().unwrap())).await;samples.push(t);}let reply=response(app,&tested,cancel).await?;config::write(dir.join(format!("answer-{index}.json")),&reply)?;let answer=reply["content"].as_str().or(reply["choices"][0]["message"]["content"].as_str()).or(reply["choices"][0]["message"]["reasoning_content"].as_str()).unwrap_or("");trial["responseText"]=json!(answer);trial["generation"]=json!(samples.iter().filter_map(|s|s["predicted_per_second"].as_f64()).fold(f64::INFINITY,f64::min));trial["prefill"]=json!(samples.iter().filter_map(|s|s["prompt_per_second"].as_f64()).fold(f64::INFINITY,f64::min));trial["promptSeconds"]=json!(samples.iter().filter_map(|s|s["prompt_ms"].as_f64()).fold(0.0,f64::max)/1000.0);trial["samples"]=json!(samples);trial["ok"]=json!(true);Ok::<(),anyhow::Error>(())}.await;process::stop(app).await?;if let Err(e)=r{if cancel.is_cancelled(){return Err(e)}trial["error"]=json!(e.to_string());app.log(id,format!("Не подходит: {e}")).await;}trials.push(trial);config::write(dir.join("results.json"),&json!({"goal":goal,"qualityPolicy":policy,"original":cfg,"trials":trials}))?;}
- let rechecked=trials.len()-1;let mut eligible=(0..trials.len()).filter(|i|allowed(&variants[*i],policy)&&(*i!=0||trials[rechecked]["ok"]!=true)&&score(&trials[*i],goal).is_finite()).collect::<Vec<_>>();eligible.sort_by(|a,b|score(&trials[*b],goal).total_cmp(&score(&trials[*a],goal)));let best=*eligible.first().context("Ни один вариант не прошёл проверки")?;let base=if trials[rechecked]["ok"]==true{rechecked}else{0};let cost=|t:&Value|if goal=="generation"{1.0/t["generation"].as_f64().unwrap_or(0.0)}else if goal=="prefill"{1.0/t["prefill"].as_f64().unwrap_or(0.0)}else{t["promptSeconds"].as_f64().unwrap_or(f64::INFINITY)+128.0/t["generation"].as_f64().unwrap_or(0.0)};let winner=if trials[base]["ok"]==true&&cost(&trials[best])>cost(&trials[base])*0.97{base}else{best};let selected=&variants[winner];let state = start_server_with_port_retry(app, &selected.cfg, cancel, 5).await?;app.log(id,format!("Выбран: {}",selected.name)).await;process::start(app,&config::change(&selected.cfg,&json!({"port":state["port"],"host":"127.0.0.1"}))?,cancel).await?;response(app,&config::change(&selected.cfg,&json!({"port":state["port"],"host":"127.0.0.1"}))?,cancel).await?;process::stop(app).await?;process::start(app,&selected.cfg,cancel).await?;let saved=app.save_profile(&json!({"name":format!("Автоподбор · {}",id),"cfg":selected.cfg,"select":true})).await?;let mut recommendations=vec![];for(i,trial)in trials.iter().enumerate().filter(|(i,t)|*i!=winner&&t["ok"]==true&&variants[*i].review).take(6){let item=app.save_profile(&json!({"name":format!("На проверку · {}",variants[i].name).chars().take(80).collect::<String>(),"cfg":variants[i].cfg,"select":false})).await?;recommendations.push(json!({"id":item["id"],"name":item["name"],"changes":trial["changes"]}));}let result=json!({"version":3,"qualityPolicy":policy,"cfg":selected.cfg,"profile":selected.name,"name":selected.name,"profileId":saved["id"],"recommendations":recommendations,"results":dir,"trials":trials});config::write(app.data.join("best-profile.json"),&result)?;Ok::<Value,anyhow::Error>(result)}.await;
+ let rechecked=trials.len()-1;let mut eligible=(0..trials.len()).filter(|i|allowed(&variants[*i],policy)&&(*i!=0||trials[rechecked]["ok"]!=true)&&score(&trials[*i],goal).is_finite()).collect::<Vec<_>>();eligible.sort_by(|a,b|score(&trials[*b],goal).total_cmp(&score(&trials[*a],goal)));let best=*eligible.first().context("Ни один вариант не прошёл проверки")?;let base=if trials[rechecked]["ok"]==true{rechecked}else{0};let cost=|t:&Value|if goal=="generation"{1.0/t["generation"].as_f64().unwrap_or(0.0)}else if goal=="prefill"{1.0/t["prefill"].as_f64().unwrap_or(0.0)}else{t["promptSeconds"].as_f64().unwrap_or(f64::INFINITY)+128.0/t["generation"].as_f64().unwrap_or(0.0)};let winner=if trials[base]["ok"]==true&&cost(&trials[best])>cost(&trials[base])*0.97{base}else{best};let selected=&variants[winner];let state = start_server_with_port_retry(app, &selected.cfg, cancel, 5).await?;app.log(id,format!("Выбран: {}",selected.name)).await;response(app,&config::change(&selected.cfg,&json!({"port":state["port"],"host":"127.0.0.1"}))?,cancel).await?;process::stop(app).await?;process::start(app,&selected.cfg,cancel).await?;let saved=app.save_profile(&json!({"name":format!("Автоподбор · {}",id),"cfg":selected.cfg,"select":true})).await?;let mut recommendations=vec![];for(i,trial)in trials.iter().enumerate().filter(|(i,t)|*i!=winner&&t["ok"]==true&&variants[*i].review).take(6){let item=app.save_profile(&json!({"name":format!("На проверку · {}",variants[i].name).chars().take(80).collect::<String>(),"cfg":variants[i].cfg,"select":false})).await?;recommendations.push(json!({"id":item["id"],"name":item["name"],"changes":trial["changes"]}));}let result=json!({"version":3,"qualityPolicy":policy,"cfg":selected.cfg,"profile":selected.name,"name":selected.name,"profileId":saved["id"],"recommendations":recommendations,"results":dir,"trials":trials});config::write(app.data.join("best-profile.json"),&result)?;Ok::<Value,anyhow::Error>(result)}.await;
     if outcome.is_err() {
         process::stop(app).await?;
         if let Some(s) = active {

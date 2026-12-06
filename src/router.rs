@@ -1,20 +1,6 @@
 use crate::config::{num, text};
 use anyhow::{Result, bail};
 use serde_json::Value;
-use std::path::Path;
-
-/// Escape a value for INI format
-/// INI values with spaces, =, ;, #, or quotes need to be quoted
-/// Double quotes inside must be doubled
-fn escape_ini_value(value: &str) -> String {
-    let needs_quotes = value.contains([' ', '=', ';', '#', '"', '\t', '\n', '\r']);
-    let escaped = value.replace('"', "\"\"");
-    if needs_quotes {
-        format!("\"{}\"", escaped)
-    } else {
-        escaped
-    }
-}
 
 pub fn model_id(dir: &str, model: &str) -> Option<String> {
     let path = std::path::Path::new(model);
@@ -108,22 +94,23 @@ pub fn presets(cfg: &Value) -> Result<Option<String>> {
                 continue;
             }
             for path in &paths {
-                if path.contains(['\n', '\r', '\0']) || !Path::new(path).is_file() {
+                if path.contains(['\n', '\r', '\0']) || !std::path::Path::new(path).is_file() {
                     bail!("Не найден файл {field}: {path}")
                 }
-                // Check for characters that would break INI format even with quoting
-                if path.contains('\0') {
-                    bail!("Путь содержит недопустимые символы: {path}")
+                if path.contains(['#', ';']) || path.trim() != path {
+                    bail!(
+                        "Роутер llama.cpp не поддерживает этот путь в INI: {path}. Выберите папку без #, ; и пробелов по краям."
+                    )
                 }
             }
             let path = if ["lora", "control"].contains(&field) {
                 paths
                     .iter()
-                    .map(|p| escape_ini_value(p))
+                    .map(|p| format!("\"{}\"", p.replace('"', "\"\"")))
                     .collect::<Vec<_>>()
                     .join(",")
             } else {
-                escape_ini_value(&paths[0])
+                paths[0].clone()
             };
             result.push_str(&format!("{key} = {path}\n"));
         }

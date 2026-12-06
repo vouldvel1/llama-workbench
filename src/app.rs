@@ -178,7 +178,7 @@ impl App {
         if version >= Self::PROFILE_VERSION {
             return;
         }
-        
+
         // Migration from v1 to v2: add serverMode, routerDir, routerMax, routerEntries
         if version < 2 {
             if !cfg["serverMode"].is_string() {
@@ -194,28 +194,8 @@ impl App {
                 cfg["routerEntries"] = json!([]);
             }
         }
-        
-        // Migration from v2 to v3: ensure launch env is object, add profileVersion
-        if version < 3 {
-            if !cfg["launch"]["env"].is_object() {
-                cfg["launch"]["env"] = json!({});
-            }
-            // Ensure all launch params have defaults
-            for (key, default) in [
-                ("batch", json!(512)),
-                ("ub", json!(128)),
-                ("fa", json!("auto")),
-                ("kvK", json!("f16")),
-                ("kvV", json!("f16")),
-                ("gpuLayers", json!(99)),
-                ("parallel", json!(1)),
-            ] {
-                if cfg["launch"][key].is_null() {
-                    cfg["launch"][key] = default;
-                }
-            }
-        }
-        
+
+        // Keep omitted launch fields inherited from the selected template.
         cfg["profileVersion"] = json!(Self::PROFILE_VERSION);
     }
 
@@ -244,7 +224,7 @@ impl App {
         }
         // Migrate profile to current version
         Self::migrate_profile(&mut cfg);
-        
+
         if !["vulkan", "cuda", "hip", "cpu", "auto"].contains(&text(&cfg, "backend")) {
             bail!("Выберите backend")
         }
@@ -889,7 +869,7 @@ impl App {
                 crate::benchmark::run(self, body, id, cancel).await
             }
             "autotune" => {
-                let _config_guard = self.config_lock.lock().await;
+                // Autotune acquires config_lock itself when saving the winner.
                 let _server_guard = self.server_lock.lock().await;
                 process::idle_guard(self, body["interrupt"] == true).await?;
                 tune::run(self, body, id, cancel).await

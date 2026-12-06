@@ -1,11 +1,11 @@
 use anyhow::{Context, Result, bail};
+use fs2::FileExt;
 use serde_json::{Value, json};
 use std::{
     collections::BTreeMap,
     fs,
     path::{Path, PathBuf},
 };
-use fs2::FileExt;
 
 pub fn now() -> u64 {
     std::time::SystemTime::now()
@@ -72,17 +72,20 @@ fn lock_file_path(file: &Path) -> PathBuf {
 pub fn write(file: impl AsRef<Path>, v: &Value) -> Result<()> {
     let p = file.as_ref();
     fs::create_dir_all(p.parent().context("Нет папки")?)?;
-    
+
     // Use file locking to prevent concurrent writes
     let lock_path = lock_file_path(p);
     let lock_file = fs::OpenOptions::new()
         .create(true)
+        .truncate(false)
         .read(true)
         .write(true)
         .open(&lock_path)?;
-    
-    lock_file.lock_exclusive().context("Failed to acquire exclusive lock for config write")?;
-    
+
+    lock_file
+        .lock_exclusive()
+        .context("Failed to acquire exclusive lock for config write")?;
+
     let temp = p.with_extension(format!("tmp-{}", uuid::Uuid::new_v4()));
     fs::write(&temp, serde_json::to_vec_pretty(v)?)?;
     let result = if let Err(e) = fs::rename(&temp, p) {
@@ -91,8 +94,8 @@ pub fn write(file: impl AsRef<Path>, v: &Value) -> Result<()> {
     } else {
         Ok(())
     };
-    
-    lock_file.unlock()?;
+
+    FileExt::unlock(&lock_file)?;
     result
 }
 pub fn merge(base: &Value, overlay: &Value) -> Value {

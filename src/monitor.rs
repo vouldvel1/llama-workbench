@@ -343,7 +343,8 @@ pub fn start(app: Arc<App>) -> Shared {
                 req.timeout(Duration::from_secs(health_timeout))
             };
             if let Ok(Ok(response)) =
-                tokio::time::timeout(Duration::from_secs(health_timeout), get("/slots").send()).await
+                tokio::time::timeout(Duration::from_secs(health_timeout), get("/slots").send())
+                    .await
                 && response.status().is_success()
                 && let Ok(slots) = response.json::<Value>().await
             {

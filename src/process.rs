@@ -1,5 +1,6 @@
 use crate::{app::App, config, config::timeout_secs};
 use anyhow::{Context, Result, bail};
+use fs2::FileExt;
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -9,7 +10,6 @@ use std::{
 };
 use tokio::process::Command;
 use tokio_util::sync::CancellationToken;
-use fs2::FileExt;
 
 // Windows-specific imports
 #[cfg(windows)]
@@ -33,7 +33,8 @@ pub fn command(exe: impl AsRef<std::ffi::OsStr>) -> Command {
 }
 
 pub async fn output(exe: &str, args: &[&str]) -> Result<String> {
-    let o = tokio::time::timeout(Duration::from_secs(30), command(exe).args(args).output()).await??;
+    let o =
+        tokio::time::timeout(Duration::from_secs(30), command(exe).args(args).output()).await??;
     if !o.status.success() {
         bail!("{}: {}", exe, String::from_utf8_lossy(&o.stderr))
     }
@@ -77,10 +78,7 @@ impl ProcessHandle {
 pub fn fingerprint(pid: u32) -> Option<Value> {
     #[cfg(windows)]
     {
-        use windows::Win32::{
-            Foundation::FILETIME,
-            System::Threading::QueryFullProcessImageNameW,
-        };
+        use windows::Win32::{Foundation::FILETIME, System::Threading::QueryFullProcessImageNameW};
 
         let handle = match ProcessHandle::new(pid, PROCESS_QUERY_LIMITED_INFORMATION.0) {
             Ok(h) => h,
@@ -117,7 +115,8 @@ pub fn fingerprint(pid: u32) -> Option<Value> {
                 windows::Win32::System::Threading::PROCESS_NAME_FORMAT(0),
                 windows::core::PWSTR(path_buf.as_mut_ptr()),
                 &mut len,
-            ).is_ok()
+            )
+            .is_ok()
         };
 
         if !ok {
@@ -126,15 +125,14 @@ pub fn fingerprint(pid: u32) -> Option<Value> {
 
         // Existing Windows profiles store .NET DateTime ticks (year 0001).
         // Convert FILETIME (100-ns intervals since 1601-01-01) to .NET ticks (100-ns intervals since 0001-01-01)
-        let token = ((creation_time.dwHighDateTime as u64) << 32 | creation_time.dwLowDateTime as u64)
+        let token = ((creation_time.dwHighDateTime as u64) << 32
+            | creation_time.dwLowDateTime as u64)
             + 504911232000000000;
 
-        Some(
-            json!({
-                "token": token.to_string(),
-                "executable": String::from_utf16_lossy(&path_buf[..len as usize])
-            }),
-        )
+        Some(json!({
+            "token": token.to_string(),
+            "executable": String::from_utf16_lossy(&path_buf[..len as usize])
+        }))
     }
 
     #[cfg(unix)]
@@ -148,12 +146,10 @@ pub fn fingerprint(pid: u32) -> Option<Value> {
         if fields.first() == Some(&"Z") {
             return None;
         }
-        Some(
-            json!({
-                "token": fields.get(19)?,
-                "executable": fs::read_link(format!("/proc/{pid}/exe")).ok()?.to_string_lossy()
-            }),
-        )
+        Some(json!({
+            "token": fields.get(19)?,
+            "executable": fs::read_link(format!("/proc/{pid}/exe")).ok()?.to_string_lossy()
+        }))
     }
 }
 
@@ -177,20 +173,21 @@ fn server_state_path(app: &App) -> PathBuf {
 fn read_server_state_locked(app: &App) -> Result<Option<Value>> {
     let lock_file = fs::OpenOptions::new()
         .create(true)
+        .truncate(false)
         .read(true)
         .write(true)
         .open(server_state_lock_path(app))?;
-    
-    lock_file.lock_shared().context("Failed to acquire shared lock on server state")?;
-    
+
+    FileExt::lock_shared(&lock_file).context("Failed to acquire shared lock on server state")?;
+
     let state_path = server_state_path(app);
     if !state_path.exists() {
-        lock_file.unlock()?;
+        FileExt::unlock(&lock_file)?;
         return Ok(None);
     }
-    
+
     let state = config::read(&state_path)?;
-    lock_file.unlock()?;
+    FileExt::unlock(&lock_file)?;
     Ok(Some(state))
 }
 
@@ -198,14 +195,17 @@ fn read_server_state_locked(app: &App) -> Result<Option<Value>> {
 fn write_server_state_locked(app: &App, state: &Value) -> Result<()> {
     let lock_file = fs::OpenOptions::new()
         .create(true)
+        .truncate(false)
         .read(true)
         .write(true)
         .open(server_state_lock_path(app))?;
-    
-    lock_file.lock_exclusive().context("Failed to acquire exclusive lock on server state")?;
-    
+
+    lock_file
+        .lock_exclusive()
+        .context("Failed to acquire exclusive lock on server state")?;
+
     config::write(server_state_path(app), state)?;
-    lock_file.unlock()?;
+    FileExt::unlock(&lock_file)?;
     Ok(())
 }
 
@@ -241,11 +241,14 @@ pub fn owned(app: &App) -> Option<Value> {
 pub fn terminate(pid: u32, fp: &Value) -> Result<()> {
     #[cfg(windows)]
     {
-        use windows::Win32::System::Threading::GetProcessTimes;
         use windows::Win32::Foundation::FILETIME;
+        use windows::Win32::System::Threading::GetProcessTimes;
 
-        let handle = ProcessHandle::new(pid, PROCESS_QUERY_LIMITED_INFORMATION.0 | PROCESS_TERMINATE.0)?;
-        
+        let handle = ProcessHandle::new(
+            pid,
+            PROCESS_QUERY_LIMITED_INFORMATION.0 | PROCESS_TERMINATE.0,
+        )?;
+
         let mut creation_time = FILETIME::default();
         let mut exit_time = FILETIME::default();
         let mut kernel_time = FILETIME::default();
@@ -258,14 +261,16 @@ pub fn terminate(pid: u32, fp: &Value) -> Result<()> {
                 &mut exit_time,
                 &mut kernel_time,
                 &mut user_time,
-            ).is_ok()
+            )
+            .is_ok()
         };
 
         if !ok {
             bail!("Failed to get process times");
         }
 
-        let token = ((((creation_time.dwHighDateTime as u64) << 32) | creation_time.dwLowDateTime as u64)
+        let token = ((((creation_time.dwHighDateTime as u64) << 32)
+            | creation_time.dwLowDateTime as u64)
             + 504911232000000000)
             .to_string();
 
@@ -296,22 +301,26 @@ pub fn terminate(pid: u32, fp: &Value) -> Result<()> {
 fn rotate_logs(logs_dir: &Path, max_files: usize) -> Result<()> {
     let mut entries: Vec<_> = fs::read_dir(logs_dir)?
         .filter_map(|e| e.ok())
-        .filter(|e| {
-            e.path().extension().is_some_and(|ext| ext == "log")
-        })
+        .filter(|e| e.path().extension().is_some_and(|ext| ext == "log"))
         .collect();
-    
+
     if entries.len() <= max_files {
         return Ok(());
     }
-    
+
     // Sort by modification time (newest first)
     entries.sort_by(|a, b| {
-        let a_time = a.metadata().and_then(|m| m.modified()).unwrap_or(std::time::SystemTime::UNIX_EPOCH);
-        let b_time = b.metadata().and_then(|m| m.modified()).unwrap_or(std::time::SystemTime::UNIX_EPOCH);
+        let a_time = a
+            .metadata()
+            .and_then(|m| m.modified())
+            .unwrap_or(std::time::SystemTime::UNIX_EPOCH);
+        let b_time = b
+            .metadata()
+            .and_then(|m| m.modified())
+            .unwrap_or(std::time::SystemTime::UNIX_EPOCH);
         b_time.cmp(&a_time)
     });
-    
+
     // Remove oldest files
     for entry in entries.into_iter().skip(max_files) {
         let _ = fs::remove_file(entry.path());
@@ -325,7 +334,7 @@ pub async fn stop(app: &App) -> Result<bool> {
     };
     let pid = s["process_id"].as_u64().unwrap() as u32;
     terminate(pid, &s["fingerprint"])?;
-    
+
     // Wait for process to actually terminate
     for _ in 0..100 {
         if fingerprint(pid).is_none() {
@@ -371,7 +380,12 @@ pub async fn activity(app: &App) -> Value {
     };
     let cfg = &s["launchSettings"];
     let timeout = timeout_secs(cfg, "healthCheck", 4);
-    match tokio::time::timeout(Duration::from_secs(timeout), request(app, cfg, "/slots", None)).await {
+    match tokio::time::timeout(
+        Duration::from_secs(timeout),
+        request(app, cfg, "/slots", None),
+    )
+    .await
+    {
         Ok(Ok(slots)) => {
             let active = slots
                 .as_array()
@@ -448,10 +462,10 @@ pub async fn start(app: &App, cfg: &Value, cancel: &CancellationToken) -> Result
     }
     let logs = app.home.join("llama-launchers/logs");
     fs::create_dir_all(&logs)?;
-    
+
     // Rotate old log files (keep last 10)
     rotate_logs(&logs, 10)?;
-    
+
     let log = logs.join(format!("{}.log", config::now()));
     let file = fs::OpenOptions::new()
         .create(true)
@@ -509,7 +523,7 @@ pub async fn start(app: &App, cfg: &Value, cancel: &CancellationToken) -> Result
     });
     // Write state with locking to prevent race conditions
     write_server_state_locked(app, &state)?;
-    
+
     tokio::spawn(async move {
         let _ = child.wait().await;
     });
@@ -587,14 +601,18 @@ pub async fn start_site(app: &App, host: &str, port: u16) -> Result<()> {
     if monitor_log.exists() {
         let mut entries: Vec<_> = fs::read_dir(app.data.clone())?
             .filter_map(|e| e.ok())
-            .filter(|e| {
-                e.file_name().to_string_lossy().starts_with("monitor.log")
-            })
+            .filter(|e| e.file_name().to_string_lossy().starts_with("monitor.log"))
             .collect();
         if entries.len() > 5 {
             entries.sort_by(|a, b| {
-                let a_time = a.metadata().and_then(|m| m.modified()).unwrap_or(std::time::SystemTime::UNIX_EPOCH);
-                let b_time = b.metadata().and_then(|m| m.modified()).unwrap_or(std::time::SystemTime::UNIX_EPOCH);
+                let a_time = a
+                    .metadata()
+                    .and_then(|m| m.modified())
+                    .unwrap_or(std::time::SystemTime::UNIX_EPOCH);
+                let b_time = b
+                    .metadata()
+                    .and_then(|m| m.modified())
+                    .unwrap_or(std::time::SystemTime::UNIX_EPOCH);
                 b_time.cmp(&a_time)
             });
             for entry in entries.into_iter().skip(5) {
