@@ -22,6 +22,7 @@ use std::{
     sync::{Arc, atomic::Ordering},
     time::Duration,
 };
+use reqwest::Url;
 #[derive(Clone)]
 struct Web {
     app: Arc<App>,
@@ -162,6 +163,44 @@ pub fn allowed_host(host: &str) -> bool {
         .parse::<std::net::Ipv4Addr>()
         .is_ok_and(|ip| ip.is_private() || ip.is_loopback() || ip.is_link_local())
 }
+
+/// Parse origin from header and validate against allowed hosts
+fn validate_origin(origin_header: &str, host_header: &str) -> bool {
+    let origin_url = match Url::parse(origin_header) {
+        Ok(u) => u,
+        Err(_) => return false,
+    };
+    
+    // Parse the host header to get the expected origin
+    let expected_url = match Url::parse(&format!("http://{}", host_header)) {
+        Ok(u) => u,
+        Err(_) => return false,
+    };
+    
+    // Compare origins (scheme, host, port)
+    // For proper origin comparison, we need to consider default ports
+    let origin_scheme = origin_url.scheme();
+    let expected_scheme = expected_url.scheme();
+    if origin_scheme != expected_scheme {
+        return false;
+    }
+    
+    let origin_host = origin_url.host_str().unwrap_or("");
+    let expected_host = expected_url.host_str().unwrap_or("");
+    if !origin_host.eq_ignore_ascii_case(expected_host) {
+        return false;
+    }
+    
+    // Compare ports, considering default ports for the scheme
+    let origin_port = origin_url.port_or_known_default().unwrap_or(0);
+    let expected_port = expected_url.port_or_known_default().unwrap_or(0);
+    if origin_port != expected_port {
+        return false;
+    }
+    
+    true
+}
+
 async fn guard(req: axum::extract::Request, next: Next) -> Response {
     let host = req
         .headers()
@@ -173,21 +212,8 @@ async fn guard(req: axum::extract::Request, next: Next) -> Response {
     }
     if req.method() == axum::http::Method::POST {
         if let Some(origin) = req.headers().get(header::ORIGIN) {
-            let origin = origin.to_str().unwrap_or("");
-            if reqwest::Url::parse(origin)
-                .ok()
-                .and_then(|u| {
-                    u.host_str().map(|h| {
-                        format!(
-                            "{}{}",
-                            h,
-                            u.port().map(|p| format!(":{p}")).unwrap_or_default()
-                        )
-                    })
-                })
-                .as_deref()
-                != Some(host)
-            {
+            let origin_str = origin.to_str().unwrap_or("");
+            if !validate_origin(origin_str, host) {
                 return StatusCode::FORBIDDEN.into_response();
             }
         }

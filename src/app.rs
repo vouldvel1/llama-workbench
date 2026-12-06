@@ -169,6 +169,56 @@ impl App {
         }
         v
     }
+    /// Current profile format version
+    const PROFILE_VERSION: u64 = 3;
+
+    /// Migrate profile config to current version
+    fn migrate_profile(cfg: &mut Value) {
+        let version = cfg["profileVersion"].as_u64().unwrap_or(1);
+        if version >= Self::PROFILE_VERSION {
+            return;
+        }
+        
+        // Migration from v1 to v2: add serverMode, routerDir, routerMax, routerEntries
+        if version < 2 {
+            if !cfg["serverMode"].is_string() {
+                cfg["serverMode"] = json!("single");
+            }
+            if cfg["routerDir"].is_null() || text(cfg, "routerDir").is_empty() {
+                cfg["routerDir"] = cfg["downloadDir"].clone();
+            }
+            if cfg["routerMax"].as_u64().is_none() {
+                cfg["routerMax"] = json!(1);
+            }
+            if !cfg["routerEntries"].is_array() {
+                cfg["routerEntries"] = json!([]);
+            }
+        }
+        
+        // Migration from v2 to v3: ensure launch env is object, add profileVersion
+        if version < 3 {
+            if !cfg["launch"]["env"].is_object() {
+                cfg["launch"]["env"] = json!({});
+            }
+            // Ensure all launch params have defaults
+            for (key, default) in [
+                ("batch", json!(512)),
+                ("ub", json!(128)),
+                ("fa", json!("auto")),
+                ("kvK", json!("f16")),
+                ("kvV", json!("f16")),
+                ("gpuLayers", json!(99)),
+                ("parallel", json!(1)),
+            ] {
+                if cfg["launch"][key].is_null() {
+                    cfg["launch"][key] = default;
+                }
+            }
+        }
+        
+        cfg["profileVersion"] = json!(Self::PROFILE_VERSION);
+    }
+
     pub fn validate(&self, input: &Value, base: &Value) -> Result<Value> {
         let input = config::portable(input, &self.home, false);
         let mut cfg = base.clone();
@@ -192,6 +242,9 @@ impl App {
                 cfg[key] = input[key].clone();
             }
         }
+        // Migrate profile to current version
+        Self::migrate_profile(&mut cfg);
+        
         if !["vulkan", "cuda", "hip", "cpu", "auto"].contains(&text(&cfg, "backend")) {
             bail!("Выберите backend")
         }
@@ -793,9 +846,13 @@ impl App {
         id: u64,
         cancel: &CancellationToken,
     ) -> Result<Value> {
+        // Lock ordering: always acquire config_lock before server_lock to prevent deadlocks
         match kind {
             "start" | "restart" | "stop" => {
-                let _g = self.server_lock.lock().await;
+                // Acquire config_lock first for settings(), then server_lock for process operations
+                let _config_guard = self.config_lock.lock().await;
+                let settings = self.settings()?;
+                let _server_guard = self.server_lock.lock().await;
                 let active = process::owned(self);
                 if active.is_some() {
                     process::idle_guard(self, body["interrupt"] == true).await?;
@@ -812,7 +869,7 @@ impl App {
                     return Ok(json!({"stopped":true}));
                 }
                 self.log(id, "Загрузка модели…").await;
-                match process::start(self, &self.settings()?, cancel).await {
+                match process::start(self, &settings, cancel).await {
                     Ok(s) => Ok(json!({"pid":s["process_id"]})),
                     Err(e) => {
                         if let Some(cfg) = original {
@@ -826,12 +883,14 @@ impl App {
                 }
             }
             "benchmark" => {
-                let _g = self.server_lock.lock().await;
+                let _config_guard = self.config_lock.lock().await;
+                let _server_guard = self.server_lock.lock().await;
                 process::idle_guard(self, body["interrupt"] == true).await?;
                 crate::benchmark::run(self, body, id, cancel).await
             }
             "autotune" => {
-                let _g = self.server_lock.lock().await;
+                let _config_guard = self.config_lock.lock().await;
+                let _server_guard = self.server_lock.lock().await;
                 process::idle_guard(self, body["interrupt"] == true).await?;
                 tune::run(self, body, id, cancel).await
             }

@@ -1,6 +1,6 @@
 use crate::{
     app::App,
-    config::{self, num, text},
+    config::{self, num, text, timeout_secs},
     process,
 };
 use serde_json::{Value, json};
@@ -47,6 +47,8 @@ static LOG_PROGRESS: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::ne
     )
     .unwrap()
 });
+const TASK_TTL_MS: u64 = 5 * 60 * 1000; // 5 minutes
+
 impl Monitor {
     pub fn new(saved: Value) -> Self {
         Self {
@@ -59,6 +61,34 @@ impl Monitor {
             log_partial: String::new(),
             log_tasks: HashMap::new(),
         }
+    }
+
+    /// Remove tasks older than TASK_TTL_MS
+    fn cleanup_old_tasks(&mut self, now: u64) {
+        // Clean up tasks - keep only those with recent activity
+        self.tasks.retain(|_, task| {
+            if task.done {
+                false // Remove completed tasks immediately
+            } else if let Some((last_at, _)) = task.points.back() {
+                now.saturating_sub(*last_at) < TASK_TTL_MS
+            } else if let Some((first_at, _)) = task.first {
+                now.saturating_sub(first_at) < TASK_TTL_MS
+            } else {
+                false
+            }
+        });
+
+        // Clean up log_tasks - remove entries older than TTL
+        // log_tasks values have "progressAt" field with timestamp
+        self.log_tasks.retain(|_, task| {
+            if let Some(progress_at) = task["progressAt"].as_u64() {
+                now.saturating_sub(progress_at) < TASK_TTL_MS
+            } else if let Some(ended_at) = task["endedAt"].as_u64() {
+                now.saturating_sub(ended_at) < TASK_TTL_MS
+            } else {
+                true // Keep entries without timestamps for now
+            }
+        });
     }
     pub fn slots(&mut self, raw: &Value, at: u64) {
         let Some(raw) = raw.as_array() else { return };
@@ -304,15 +334,16 @@ pub fn start(app: Arc<App>) -> Shared {
                 state.snapshot["requestedContext"] = cfg["context"].clone();
                 state.snapshot["profile"] = cfg["profile"].clone();
             }
+            let health_timeout = timeout_secs(&cfg, "healthCheck", 3);
             let get = |route: &str| {
                 let mut req = app.http.get(format!("{base}{route}"));
                 if let Ok(key) = std::env::var("LLAMA_API_KEY") {
                     req = req.bearer_auth(key)
                 }
-                req.timeout(Duration::from_secs(3))
+                req.timeout(Duration::from_secs(health_timeout))
             };
             if let Ok(Ok(response)) =
-                tokio::time::timeout(Duration::from_secs(3), get("/slots").send()).await
+                tokio::time::timeout(Duration::from_secs(health_timeout), get("/slots").send()).await
                 && response.status().is_success()
                 && let Ok(slots) = response.json::<Value>().await
             {
@@ -395,6 +426,11 @@ pub fn start(app: Arc<App>) -> Shared {
                 }
                 if tick % 7 == 0 {
                     let _ = config::write(app.data.join("monitor/statistics.json"), &s.snapshot);
+                }
+                // Clean up old tasks every 100 ticks (~75 seconds)
+                if tick % 100 == 0 {
+                    let now = config::now();
+                    s.cleanup_old_tasks(now);
                 }
             }
         }

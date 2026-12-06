@@ -604,6 +604,39 @@ pub async fn run_command(app: &App, id: u64, cmd: &mut Command) -> Result<()> {
     }
     Ok(())
 }
+/// Validate that a path stays within the destination directory
+fn validate_extract_path(dest: &Path, path: &Path) -> Result<()> {
+    // If dest exists, canonicalize it for proper comparison
+    // If dest doesn't exist, use the path as-is for string comparison
+    let dest_canonical = if dest.exists() {
+        fs::canonicalize(dest).context("Failed to canonicalize destination")?
+    } else {
+        dest.to_path_buf()
+    };
+    
+    // For the path, we need to check if it would be within dest when created
+    let path_canonical = if path.exists() {
+        fs::canonicalize(path).context("Failed to canonicalize extracted path")?
+    } else if let Some(parent) = path.parent()
+        && parent.exists()
+    {
+        let parent_canon = fs::canonicalize(parent).context("Failed to canonicalize extracted path parent")?;
+        parent_canon.join(path.file_name().unwrap_or_default())
+    } else {
+        // If neither path nor parent exists, do a component-wise check
+        path.to_path_buf()
+    };
+    
+    // Compare paths - if dest was canonicalized, compare canonical paths
+    // Otherwise compare as strings (for non-existent dest)
+    let path_str = path_canonical.to_string_lossy();
+    let dest_str = dest_canonical.to_string_lossy();
+    if !path_str.starts_with(&*dest_str) {
+        bail!("Путь из архива выходит за пределы папки назначения: {}", path.display());
+    }
+    Ok(())
+}
+
 pub fn extract(archive: &Path, dest: &Path) -> Result<()> {
     fs::create_dir_all(dest)?;
     if archive.to_string_lossy().ends_with(".zip") {
@@ -617,11 +650,13 @@ pub fn extract(archive: &Path, dest: &Path) -> Result<()> {
                 bail!("Ссылки в архиве не допускаются")
             }
             let path = dest.join(name);
+            // Additional validation to prevent directory traversal
+            validate_extract_path(dest, &path)?;
             if f.is_dir() {
-                fs::create_dir_all(path)?
+                fs::create_dir_all(&path)?
             } else {
                 fs::create_dir_all(path.parent().unwrap())?;
-                let mut out = fs::File::create(path)?;
+                let mut out = fs::File::create(&path)?;
                 std::io::copy(&mut f, &mut out)?;
             }
         }
@@ -632,9 +667,10 @@ pub fn extract(archive: &Path, dest: &Path) -> Result<()> {
             if !e.header().entry_type().is_file() && !e.header().entry_type().is_dir() {
                 bail!("Ссылки и специальные файлы в архиве не допускаются")
             }
-            if !e.unpack_in(dest)? {
-                bail!("Небезопасный путь в архиве")
-            }
+            let path = dest.join(e.path()?);
+            // Validate path before extracting
+            validate_extract_path(dest, &path)?;
+            e.unpack(dest)?;
         }
     }
     Ok(())

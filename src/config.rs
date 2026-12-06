@@ -5,6 +5,7 @@ use std::{
     fs,
     path::{Path, PathBuf},
 };
+use fs2::FileExt;
 
 pub fn now() -> u64 {
     std::time::SystemTime::now()
@@ -17,6 +18,11 @@ pub fn text<'a>(v: &'a Value, k: &str) -> &'a str {
 }
 pub fn num(v: &Value, k: &str, default: u64) -> u64 {
     v[k].as_u64().unwrap_or(default)
+}
+
+/// Get timeout value from config (in seconds)
+pub fn timeout_secs(cfg: &Value, key: &str, default: u64) -> u64 {
+    cfg["timeouts"][key].as_u64().unwrap_or(default)
 }
 pub fn resolve_home(explicit: Option<PathBuf>) -> Result<PathBuf> {
     let path = if let Some(p) = explicit {
@@ -56,16 +62,38 @@ pub fn read(file: impl AsRef<Path>) -> Result<Value> {
     let s = fs::read_to_string(file)?;
     Ok(serde_json::from_str(s.trim_start_matches('\u{feff}'))?)
 }
+
+/// Get the lock file path for a given config file
+fn lock_file_path(file: &Path) -> PathBuf {
+    file.with_extension("lock")
+}
+
+/// Write config with file locking to prevent corruption
 pub fn write(file: impl AsRef<Path>, v: &Value) -> Result<()> {
     let p = file.as_ref();
     fs::create_dir_all(p.parent().context("Нет папки")?)?;
+    
+    // Use file locking to prevent concurrent writes
+    let lock_path = lock_file_path(p);
+    let lock_file = fs::OpenOptions::new()
+        .create(true)
+        .read(true)
+        .write(true)
+        .open(&lock_path)?;
+    
+    lock_file.lock_exclusive().context("Failed to acquire exclusive lock for config write")?;
+    
     let temp = p.with_extension(format!("tmp-{}", uuid::Uuid::new_v4()));
     fs::write(&temp, serde_json::to_vec_pretty(v)?)?;
-    if let Err(e) = fs::rename(&temp, p) {
+    let result = if let Err(e) = fs::rename(&temp, p) {
         let _ = fs::remove_file(&temp);
-        return Err(e.into());
-    }
-    Ok(())
+        Err(e.into())
+    } else {
+        Ok(())
+    };
+    
+    lock_file.unlock()?;
+    result
 }
 pub fn merge(base: &Value, overlay: &Value) -> Value {
     let mut v = base.clone();
@@ -127,7 +155,21 @@ pub fn same_file(a: &str, b: &str) -> bool {
     }
 }
 pub fn defaults(home: &Path) -> Value {
-    json!({"server":"","model":"","modelDirs":[home.join("models")],"downloadDir":home.join("models"),"context":4096,"threads":std::thread::available_parallelism().map(|x|x.get()).unwrap_or(1),"port":8080,"profile":"universal","backend":"auto","source":"prism","installDir":home.join("installed"),"monitorPort":8090,"downloadConnections":8,"serverMode":"single","routerDir":home.join("models"),"routerMax":1})
+    json!({
+        "server":"","model":"","modelDirs":[home.join("models")],"downloadDir":home.join("models"),
+        "context":4096,"threads":std::thread::available_parallelism().map(|x|x.get()).unwrap_or(1),
+        "port":8080,"profile":"universal","backend":"auto","source":"prism",
+        "installDir":home.join("installed"),"monitorPort":8090,"downloadConnections":8,
+        "serverMode":"single","routerDir":home.join("models"),"routerMax":1,
+        "timeouts": {
+            "httpRequest": 30,
+            "healthCheck": 2,
+            "serverStart": 180,
+            "downloadChunk": 30,
+            "downloadIdle": 30,
+            "processOutput": 300
+        }
+    })
 }
 pub fn presets() -> Value {
     json!({"universal":{"name":"Универсальный","kv":"f16","fa":"auto","batch":512,"ub":128,"env":{}},"compatible":{"name":"Совместимый · FP16 KV","kv":"f16","fa":"auto","batch":512,"ub":128,"env":{}},"cpu":{"name":"CPU","kv":"f16","fa":"off","batch":512,"ub":128,"env":{}},"generation":{"name":"Быстрая генерация · RX 5700 XT","kv":"q4_0","fa":"on","batch":2048,"ub":128,"env":{"GGML_VK_ENABLE_MEMORY_PRIORITY":"1"}},"prefill":{"name":"Быстрый prefill · RX 5700 XT","kv":"q4_0","fa":"on","batch":2048,"ub":128,"env":{"GGML_VK_ENABLE_MEMORY_PRIORITY":"1"}}})
@@ -274,13 +316,19 @@ pub fn materialize(cfg: &Value) -> Value {
         }
     }
     if c["launch"]["gpuLayers"].is_null() {
-        c["launch"]["gpuLayers"] = json!(if text(cfg, "backend") == "cpu"
-            || text(cfg, "profile") == "cpu"
-        {
+        // Try to read actual block count from model metadata
+        let model_path = text(&c, "model");
+        let gpu_layers = if text(cfg, "backend") == "cpu" || text(cfg, "profile") == "cpu" {
             0
+        } else if !model_path.is_empty() && Path::new(model_path).is_file() {
+            crate::gguf::metadata(model_path)
+                .ok()
+                .and_then(|m| m["blocks"].as_u64())
+                .unwrap_or(99)
         } else {
             99
-        });
+        };
+        c["launch"]["gpuLayers"] = json!(gpu_layers);
     }
     c
 }

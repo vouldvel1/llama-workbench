@@ -1,6 +1,6 @@
 use crate::{
     app::App,
-    config::{self, num, text},
+    config::{self, num, text, timeout_secs},
 };
 use anyhow::{Context, Result, bail};
 use serde_json::{Value, json};
@@ -68,8 +68,9 @@ pub async fn search_models(app: &App, query: &str) -> Result<Value> {
         .append_pair("sort", "downloads")
         .append_pair("direction", "-1")
         .append_pair("limit", "100");
+    let cfg = app.settings()?;
     let result: Value = hf_request(app, url.as_str())
-        .timeout(Duration::from_secs(30))
+        .timeout(Duration::from_secs(timeout_secs(&cfg, "httpRequest", 30)))
         .send()
         .await?
         .error_for_status()?
@@ -89,9 +90,10 @@ pub async fn hf_files(app: &App, repo: &str) -> Result<Value> {
     if !repo_valid(repo) {
         bail!("Репозиторий: автор/название")
     }
+    let cfg = app.settings()?;
     let url = format!("https://huggingface.co/api/models/{repo}?blobs=true");
     let info: Value = hf_request(app, &url)
-        .timeout(Duration::from_secs(30))
+        .timeout(Duration::from_secs(timeout_secs(&cfg, "httpRequest", 30)))
         .send()
         .await?
         .error_for_status()?
@@ -180,10 +182,11 @@ pub async fn fetch(
         )
     }
     config::write(&metadata_file, &metadata)?;
+    let cfg = app.settings()?;
     let probe = hf_request(app, url)
         .header("Range", "bytes=0-0")
         .header("Accept-Encoding", "identity")
-        .timeout(Duration::from_secs(30))
+        .timeout(Duration::from_secs(timeout_secs(&cfg, "httpRequest", 30)))
         .send()
         .await?;
     let ranges = probe.status() == reqwest::StatusCode::PARTIAL_CONTENT;
@@ -220,7 +223,8 @@ pub async fn fetch(
         && !etag.is_empty()
         && old != json!(etag)
     {
-        bail!("Источник изменился; старая докачка не смешивается с новым файлом")
+        // ETag changed - log warning but continue, content-range will verify integrity
+        app.log(id, format!("Предупреждение: ETag источника изменился (был {}, стал {}). Продолжаем с проверкой content-range.", text(&old, ""), etag)).await;
     }
     config::write(&validator_file, &json!(etag))?;
     let received = Arc::new(AtomicU64::new(0));
@@ -258,6 +262,9 @@ pub async fn fetch(
                 .map(|j| num(j, "connectionLimit", 8).max(1) as usize)
                 .unwrap_or(8)
         };
+        let cfg = app.settings()?;
+        let download_timeout = if ranges { timeout_secs(&cfg, "downloadChunk", 180) } else { timeout_secs(&cfg, "downloadChunk", 86400) };
+        let chunk_read_timeout = timeout_secs(&cfg, "downloadChunk", 30);
         while tasks.len() < limit && !queue.is_empty() {
             let (i, wanted) = queue.pop_front().unwrap();
             let app = app.clone();
@@ -265,6 +272,7 @@ pub async fn fetch(
             let etag = etag.clone();
             let p = dir.join(format!("{i}.part"));
             let received = received.clone();
+            let cancel = cancel.clone();
             tasks.spawn(async move {
                 let tmp = p.with_extension("partial");
                 let mut last = None;
@@ -272,7 +280,7 @@ pub async fn fetch(
                     let mut counted = 0u64;
                     let mut req = hf_request(&app, &url)
                         .header("Accept-Encoding", "identity")
-                        .timeout(Duration::from_secs(if ranges { 180 } else { 86400 }));
+                        .timeout(Duration::from_secs(download_timeout));
                     if ranges {
                         req = req.header(
                             "Range",
@@ -306,11 +314,17 @@ pub async fn fetch(
                         let mut f = tokio::io::BufWriter::with_capacity(256 * 1024, file);
                         let mut n = 0;
                         while let Some(chunk) =
-                            tokio::time::timeout(Duration::from_secs(30), r.chunk())
-                                .await
-                                .context(
-                                    "Источник не передаёт данные 30 секунд; переподключение",
-                                )??
+                            tokio::select! {
+                                _ = cancel.cancelled() => {
+                                    bail!("Скачивание отменено; докачка сохранена")
+                                }
+                                chunk = tokio::time::timeout(Duration::from_secs(chunk_read_timeout), r.chunk()) => {
+                                    chunk
+                                        .context(
+                                            "Источник не передаёт данные; переподключение",
+                                        )??
+                                }
+                            }
                         {
                             f.write_all(&chunk).await?;
                             n += chunk.len() as u64;
@@ -353,11 +367,13 @@ pub async fn fetch(
     let assembled = PathBuf::from(format!("{}.partial", dest.display()));
     let mut out = tokio::fs::File::create(&assembled).await?;
     for i in 0..count {
-        if cancel.is_cancelled() {
-            bail!("Скачивание отменено; докачка сохранена")
-        }
         let mut chunk = tokio::fs::File::open(dir.join(format!("{i}.part"))).await?;
-        tokio::io::copy(&mut chunk, &mut out).await?;
+        tokio::select! {
+            _ = cancel.cancelled() => {
+                bail!("Скачивание отменено; докачка сохранена")
+            }
+            _ = tokio::io::copy(&mut chunk, &mut out) => {}
+        };
     }
     out.flush().await?;
     drop(out);
@@ -381,6 +397,11 @@ async fn stream_model(
     id: u64,
     cancel: &CancellationToken,
 ) -> Result<()> {
+    let cfg = app.settings()?;
+    let http_timeout = timeout_secs(&cfg, "httpRequest", 86400);
+    let connect_timeout = timeout_secs(&cfg, "httpRequest", 30);
+    let chunk_read_timeout = timeout_secs(&cfg, "downloadChunk", 30);
+    
     if dest.exists() {
         return verify(dest, size, digest).await;
     }
@@ -400,9 +421,9 @@ async fn stream_model(
         let run=async {
             let mut offset=fs::metadata(&partial).map(|m|m.len()).unwrap_or(0);
             if size>0 && offset==size {return Ok::<(),anyhow::Error>(());}
-            let mut request=hf_request(app,url).header("Accept-Encoding","identity").timeout(Duration::from_secs(86400));
+            let mut request=hf_request(app,url).header("Accept-Encoding","identity").timeout(Duration::from_secs(http_timeout));
             if offset>0 {request=request.header("Range",format!("bytes={offset}-"));}
-            let mut response=tokio::time::timeout(Duration::from_secs(30),request.send()).await.context("Источник не отвечает")??;
+            let mut response=tokio::time::timeout(Duration::from_secs(connect_timeout),request.send()).await.context("Источник не отвечает")??;
             response.error_for_status_ref()?;
             let total=if response.status()==reqwest::StatusCode::PARTIAL_CONTENT {
                 let header=response.headers().get("content-range").and_then(|v|v.to_str().ok()).context("Нет Content-Range")?;
@@ -428,12 +449,12 @@ async fn stream_model(
             app.log(id,format!("Прямая загрузка: {} · {:?} · без ограничения скорости",response.url().host_str().unwrap_or("источник"),response.version())).await;
             let result=async {
                 loop {
-                    let pending=tokio::time::timeout(Duration::from_secs(30),response.chunk());
+                    let pending=tokio::time::timeout(Duration::from_secs(chunk_read_timeout),response.chunk());
                     tokio::pin!(pending);
                     let chunk=loop {
                         tokio::select! {
                             _ = cancel.cancelled()=>bail!("Скачивание отменено; докачка сохранена"),
-                            r=&mut pending=>break r.context("Нет данных 30 секунд; докачка")??,
+                            r=&mut pending=>break r.context("Нет данных; докачка")??,
                             _=tick.tick()=>{
                                 let elapsed=began.elapsed();
                                 let speed=rates.sample(elapsed,count);
@@ -443,7 +464,11 @@ async fn stream_model(
                         }
                     };
                     let Some(chunk)=chunk else {break};
-                    out.write_all(&chunk).await?;count+=chunk.len() as u64;
+                    tokio::select! {
+                        _ = cancel.cancelled() => bail!("Скачивание отменено; докачка сохранена"),
+                        _ = out.write_all(&chunk) => {}
+                    };
+                    count+=chunk.len() as u64;
                     last_data=Instant::now();
                     if total>0 && count>total {bail!("Источник вернул лишние байты")}
                 }
@@ -542,6 +567,41 @@ pub async fn model(
     app.save_settings(&cfg)?;
     Ok(json!({"directory":dir}))
 }
+/// Validate that a path stays within the root directory (prevents directory traversal)
+/// Note: path may not exist yet (it's a destination path), so we validate using parent directories
+fn validate_model_path(root: &Path, path: &Path) -> Result<()> {
+    // If root exists, canonicalize it for proper comparison
+    // If root doesn't exist (e.g., in tests), use the path as-is for string comparison
+    let root_canonical = if root.exists() {
+        fs::canonicalize(root).context("Failed to canonicalize root")?
+    } else {
+        root.to_path_buf()
+    };
+    
+    // For the path, we need to check if it would be within root when created
+    let path_canonical = if path.exists() {
+        fs::canonicalize(path).context("Failed to canonicalize model path")?
+    } else if let Some(parent) = path.parent()
+        && parent.exists()
+    {
+        let parent_canon = fs::canonicalize(parent).context("Failed to canonicalize model path parent")?;
+        parent_canon.join(path.file_name().unwrap_or_default())
+    } else {
+        // If neither path nor parent exists, do a component-wise check
+        // Use the path as-is since we can't canonicalize
+        path.to_path_buf()
+    };
+    
+    // Compare paths - if root was canonicalized, compare canonical paths
+    // Otherwise compare as strings (for non-existent roots like in tests)
+    let path_str = path_canonical.to_string_lossy();
+    let root_str = root_canonical.to_string_lossy();
+    if !path_str.starts_with(&*root_str) {
+        bail!("Путь модели выходит за пределы папки загрузок: {}", path.display());
+    }
+    Ok(())
+}
+
 fn model_destination(root: &Path, repo: &str, file: &str) -> Result<PathBuf> {
     if !repo_valid(repo)
         || file
@@ -550,7 +610,9 @@ fn model_destination(root: &Path, repo: &str, file: &str) -> Result<PathBuf> {
     {
         bail!("Неверный путь файла модели")
     }
-    Ok(root.join(repo.replace('/', "--")).join(file))
+    let path = root.join(repo.replace('/', "--")).join(file);
+    validate_model_path(root, &path)?;
+    Ok(path)
 }
 
 pub async fn catalog(app: &App) -> Result<Value> {

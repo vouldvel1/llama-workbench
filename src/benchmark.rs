@@ -5,7 +5,7 @@ use crate::{
 };
 use anyhow::{Context, Result, bail};
 use serde_json::{Value, json};
-use std::{sync::Arc, time::Instant};
+use std::{sync::Arc, time::{Duration, Instant}};
 use tokio_util::sync::CancellationToken;
 
 pub fn history(app: &App) -> Value {
@@ -217,16 +217,47 @@ pub async fn run(
     let mut report = json!({"id":id,"version":env!("CARGO_PKG_VERSION"),"startedAt":config::now(),"status":"running","output":output,"repeats":repeats,"prompts":lengths,"rows":[],"note":"Первый запрос после загрузки и прогретые запросы. KV-кэш не переиспользуется; файловый кэш ОС не очищается. Проверяется скорость, не качество ответов."});
     report["hardware"] = crate::install::hardware().await.unwrap_or(json!({}));
     config::write(&path, &report)?;
+    /// Start server with port retry to avoid race condition
+    async fn start_server_with_port_retry(
+        app: &Arc<App>,
+        base_cfg: &Value,
+        cancel: &CancellationToken,
+        max_retries: u32,
+    ) -> Result<Value> {
+        for attempt in 0..max_retries {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+            let port = listener.local_addr()?.port();
+            drop(listener);
+            
+            let tested = config::change(base_cfg, &json!({"port": port, "host": "127.0.0.1"}))?;
+            
+            match process::start(app, &tested, cancel).await {
+                Ok(state) => return Ok(state),
+                Err(e) => {
+                    let err_str = e.to_string();
+                    if err_str.contains("Порт") && err_str.contains("занят") && attempt < max_retries - 1 {
+                        app.log(0, format!("Порт {port} занят, повторная попытка ({}/{})", attempt + 1, max_retries)).await;
+                        tokio::time::sleep(Duration::from_millis(50)).await;
+                        continue;
+                    }
+                    return Err(e);
+                }
+            }
+        }
+        bail!("Не удалось найти свободный порт после {} попыток", max_retries)
+    }
+
     let outcome=async {
         if original.is_some(){process::stop(app).await?;}
         for (name,cfg) in &configs { for length in &lengths {
             if cancel.is_cancelled(){bail!("Бенчмарк отменён")}
-            let listener=tokio::net::TcpListener::bind("127.0.0.1:0").await?;let port=listener.local_addr()?.port();drop(listener);
-            let tested=config::change(cfg,&json!({"port":port,"host":"127.0.0.1"}))?;
+            let tested = config::change(cfg, &json!({"port": 0, "host": "127.0.0.1"}))?;
             app.log(id,format!("{name} · вход {length} · загрузка…")).await;
             let mut row=json!({"profile":name,"prompt":length,"output":output,"cfg":cfg,"ok":false});
             let test=async {
-                let begin=Instant::now();process::start(app,&tested,cancel).await?;row["loadSeconds"]=json!(begin.elapsed().as_secs_f64());
+                let begin=Instant::now();
+                let _state = start_server_with_port_retry(app, cfg, cancel, 5).await?;
+                row["loadSeconds"]=json!(begin.elapsed().as_secs_f64());
                 let content="The quick brown fox jumps over the lazy dog. ".repeat((*length as usize/8)+100);
                 let tokens=request(app,&tested,"/tokenize",&json!({"content":content,"add_special":true}),cancel).await?;
                 let tokens=tokens["tokens"].as_array().context("Нет токенов")?.iter().take(*length as usize).cloned().collect::<Vec<_>>();
